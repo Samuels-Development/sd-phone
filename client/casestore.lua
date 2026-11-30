@@ -218,6 +218,7 @@ end
 local function close(tellPage, now)
     local s = scene
     if not s or closing then return end
+    cases.dropDraft()
     if tellPage then SendNUIMessage({ action = 'sd-phone:casestore:close' }) end
     SetNuiFocus(false, false)
     if now then
@@ -329,7 +330,7 @@ local function stage(shop, design, frame, fold, kind)
         wall = startWall(shop.name or '', accentOf((not blocked) and design or nil))
     end
 
-    local phone, body, look = pose.createLoose(centre, frame, (not blocked) and design or nil, cases.styleFor(kind), fold)
+    local phone, body, look = pose.createLoose(centre, frame, (not blocked) and design or nil, cases.styleFor(kind, true), fold)
     if not phone then
         if studio then DeleteObject(studio) end
         if wall then
@@ -458,7 +459,7 @@ RegisterNUICallback('sd-phone:casestore:preview', function(data, cb)
         s.design = design
         if not s.blocked and signature ~= s.wearing and DoesEntityExist(s.phone) then
             s.wearing = signature
-            cases.dress(s.phone, s.body, design, cases.styleFor(s.kind), s.look)
+            cases.dress(s.phone, s.body, design, cases.styleFor(s.kind, true), s.look)
         end
     end
     cb({ ok = true })
@@ -478,7 +479,7 @@ RegisterNUICallback('sd-phone:casestore:phone', function(data, cb)
         return
     end
     local blocked = cases.blocked(color)
-    local phone, body, look = pose.createLoose(s.centre, color, (not blocked) and s.design or nil, cases.styleFor(kind), fold)
+    local phone, body, look = pose.createLoose(s.centre, color, (not blocked) and s.design or nil, cases.styleFor(kind, true), fold)
     if not phone then
         cb({ success = false, messageKey = 'cases.storeNoModels', message = 'The phones on show are missing. Is sd-phone-props running?' })
         return
@@ -490,17 +491,23 @@ RegisterNUICallback('sd-phone:casestore:phone', function(data, cb)
     cb({ success = true, data = { frame = color, blocked = blocked, body = body, look = kind, phone = cases.styleOptions(kind) } })
 end)
 
----Changes the logo and trims this player likes on their phones, and swaps the phone on show for
----one that has them, dressed as the old one was. The design is not theirs to change here: it comes
----with the phone.
----@param data table { style?: PhoneStyle|false } false or nothing clears both
+---Tries a logo and trims on the phone on show, or with `save` makes them the ones this player likes
+---on their phones, and swaps the phone on show for one that has them, dressed as the old one was.
+---Until it is saved only the phone on the counter changes. The design is not theirs to change here:
+---it comes with the phone.
+---@param data table { style?: PhoneStyle|false, save?: boolean } false or nothing clears both
 ---@param cb fun(res: table)
 RegisterNUICallback('sd-phone:casestore:style', function(data, cb)
-    cases.setStyle(type(data) == 'table' and data.style or nil)
-    TriggerEvent('sd-phone:client:cases:changed')
+    local picked = type(data) == 'table' and data.style or nil
+    if type(data) == 'table' and data.save == true then
+        cases.setStyle(picked)
+        TriggerEvent('sd-phone:client:cases:changed')
+    else
+        cases.tryStyle(picked)
+    end
     local s = scene
     if s then
-        local phone, body, look = pose.createLoose(s.centre, s.frame, s.design, cases.styleFor(s.kind), s.fold)
+        local phone, body, look = pose.createLoose(s.centre, s.frame, s.design, cases.styleFor(s.kind, true), s.fold)
         if phone then
             removePhone(s.phone)
             s.phone, s.body, s.look = phone, body, look

@@ -1,26 +1,25 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, ChevronDown } from 'lucide-react';
+import { Check, ChevronDown, Loader2 } from 'lucide-react';
 
 import { t } from '@/i18n';
 import { failText } from '@/core/api';
 import { SegmentedControl } from '@/ui/SegmentedControl';
 import { stylePhone, type PhoneLook, type PhoneOptions, type PhoneStyle, type TrimKind } from './casesApi';
 import { labelOf, logoLabels, trimLabels } from './labels';
-import { PanelHead, Swatches } from './ui';
+import { BUY_BG, PanelHead, Swatches } from './ui';
 
 type Trims = Partial<Record<TrimKind, number>>;
 
 interface Choices { logo?: string; trims: Trims }
 
-/** What the phone is now, as the panel's choices. */
-function choicesOf(phone: PhoneOptions): Choices {
-    const style = phone.style || null;
+/** A style of this phone, as the panel's choices. */
+function choicesOf(phone: PhoneOptions, style: PhoneStyle | false): Choices {
     const trims: Trims = {};
     for (const kind of phone.trims) {
-        const row = style?.[kind];
+        const row = style ? style[kind] : undefined;
         if (typeof row === 'number') trims[kind] = row;
     }
-    return { logo: style?.logo, trims };
+    return { logo: style ? style.logo : undefined, trims };
 }
 
 /** The style a set of choices makes, or false for the server's own phone: no logo picked and
@@ -30,10 +29,17 @@ function styleOf({ logo, trims }: Choices): PhoneStyle | false {
     return { ...(logo ? { logo } : {}), ...trims };
 }
 
+/** Whether two sets of choices give the same phone. No logo picked is the first logo offered. */
+function same(a: Choices, b: Choices, first: string, kinds: TrimKind[]): boolean {
+    if ((a.logo ?? first) !== (b.logo ?? first)) return false;
+    return kinds.every(kind => a.trims[kind] === b.trims[kind]);
+}
+
 /** The store's Phone tab: the free choices about the phone itself, the logo on its back and the trims
  *  fitted to it. Its design (`look`) comes with the phone item and is not one of them; `name` is the
- *  item's label. Each pick is applied at once and the game rebuilds the phone on the counter; the
- *  case being designed stays on it. `trim` is the trim row open, if any. */
+ *  item's label. A pick is tried on the phone on the counter, which this tab shows without a case,
+ *  and nothing else changes until Save is pressed; the button and the line above it always say which
+ *  of the two the player is looking at. `trim` is the trim row open, if any. */
 export function PhonePanel({ phone, palette, look, name, trim, onTrim, onPhone }: {
     phone:    PhoneOptions;
     palette:  string[];
@@ -45,6 +51,8 @@ export function PhonePanel({ phone, palette, look, name, trim, onTrim, onPhone }
 }) {
     const [pending, setPending] = useState<Choices | null>(null);
     const [error, setError] = useState<string | null>(null);
+    const [saving, setSaving] = useState(false);
+    const [justSaved, setJustSaved] = useState(false);
     const seq = useRef(0);
     const rows = useRef<Partial<Record<TrimKind, HTMLDivElement | null>>>({});
 
@@ -52,26 +60,32 @@ export function PhonePanel({ phone, palette, look, name, trim, onTrim, onPhone }
         if (trim) rows.current[trim]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }, [trim]);
 
-    const shown = pending ?? choicesOf(phone);
+    const shown = pending ?? choicesOf(phone, phone.style);
     const { trims } = shown;
+    const logoChoices = phone.logos[look] ?? [];
+    const logo = shown.logo ?? logoChoices[0] ?? '';
+    const kept = choicesOf(phone, phone.saved);
+    const dirty = !same(shown, kept, logoChoices[0] ?? '', phone.trims);
 
-    async function apply(next: Choices) {
-        const offered = phone.logos[look] ?? [];
-        const choices = { ...next, logo: next.logo && offered.includes(next.logo) ? next.logo : undefined };
+    /** Tries choices on the phone on the counter, or with `save` makes them the player's own. */
+    async function apply(next: Choices, save = false) {
+        const choices = { ...next, logo: next.logo && logoChoices.includes(next.logo) ? next.logo : undefined };
         const id = ++seq.current;
         setPending(choices);
         setError(null);
-        const res = await stylePhone(styleOf(choices));
+        setJustSaved(false);
+        if (save) setSaving(true);
+        const res = await stylePhone(styleOf(choices), save);
         if (res.success && res.data) onPhone(res.data);
         if (id !== seq.current) return;
         setPending(null);
-        if (!res.success || !res.data) setError(failText(res, t('cases.phoneStyleFailed', 'Your phone could not be changed. Try again.')));
+        setSaving(false);
+        if (res.success && res.data) setJustSaved(save);
+        else setError(failText(res, t('cases.phoneStyleFailed', 'Your phone could not be changed. Try again.')));
     }
 
     const logoNames = logoLabels();
     const trimNames = trimLabels();
-    const logoChoices = phone.logos[look] ?? [];
-    const logo = shown.logo ?? logoChoices[0] ?? '';
 
     return (
         <div className="flex min-h-0 flex-1 flex-col">
@@ -80,6 +94,9 @@ export function PhonePanel({ phone, palette, look, name, trim, onTrim, onPhone }
                     {name
                         ? t('cases.phoneIsItsDesign', '{phone}. The design is the phone itself; logo and trims are yours to choose.', { phone: name })
                         : t('cases.phoneDesignNote', 'The design is the phone itself; logo and trims are yours to choose.')}
+                </p>
+                <p className="mt-2 rounded-[12px] bg-surface px-3 py-2.5 text-[12.5px] leading-snug text-white/75 ring-1 ring-white/[0.06]">
+                    {t('cases.phoneNotAnItem', 'This is a setting on your phone, not an item like a case. It is free: pick what you like, press Save, and the phones you carry have it straight away.')}
                 </p>
 
                 {logoChoices.length > 1 && (
@@ -167,9 +184,52 @@ export function PhonePanel({ phone, palette, look, name, trim, onTrim, onPhone }
                 )}
             </div>
 
-            <p className={`shrink-0 truncate px-1 pt-3 text-center text-[13px] leading-[18px] ${error ? 'font-medium text-ios-red' : 'text-ios-gray'}`}>
-                {error ?? t('cases.phoneFreeNote', 'Free. Your phone changes as you pick.')}
+            <p
+                role="status"
+                className={`flex shrink-0 items-center justify-center gap-1.5 px-1 pt-3 text-center text-[13px] leading-[18px] ${
+                    error ? 'font-medium text-ios-red' : dirty ? 'font-medium text-[#F5A524]' : 'text-ios-gray'
+                }`}
+            >
+                <span className="truncate">
+                    {error
+                        ?? (dirty
+                            ? t('cases.phoneNotSaved', 'Only a preview so far. Save to put it on your phone.')
+                            : justSaved
+                                ? t('cases.phoneSaved', 'Saved. Your phone has it now.')
+                                : t('cases.phoneAsSaved', 'This is how your phone is now.'))}
+                </span>
             </p>
+            <div className="flex shrink-0 gap-2 pt-2">
+                {dirty && !saving && (
+                    <button
+                        type="button"
+                        onClick={() => void apply(kept)}
+                        className="h-[46px] shrink-0 rounded-[14px] bg-white/[0.07] px-4 text-[15px] font-semibold text-white/80 transition-[transform,background-color] duration-150 hover:bg-white/[0.11] active:scale-[0.98]"
+                    >
+                        {t('cases.phoneUndo', 'Undo')}
+                    </button>
+                )}
+                <button
+                    type="button"
+                    disabled={!dirty || saving}
+                    onClick={() => void apply(shown, true)}
+                    className={`flex h-[46px] min-w-0 flex-1 items-center justify-center gap-2 rounded-[14px] text-[15.5px] font-semibold transition-[transform,opacity] duration-150 ${
+                        dirty ? 'text-black active:scale-[0.98]' : 'bg-white/[0.06] text-white/45'
+                    }`}
+                    style={dirty ? { background: BUY_BG } : undefined}
+                >
+                    {saving
+                        ? <Loader2 className="h-[17px] w-[17px] shrink-0 animate-spin" strokeWidth={2.6} />
+                        : !dirty && <Check className="h-[17px] w-[17px] shrink-0" strokeWidth={3} />}
+                    <span className="truncate">
+                        {saving
+                            ? t('cases.phoneSaving', 'Saving...')
+                            : dirty
+                                ? t('cases.phoneSave', 'Save to my phone')
+                                : t('cases.phoneSavedButton', 'Saved')}
+                    </span>
+                </button>
+            </div>
         </div>
     );
 }

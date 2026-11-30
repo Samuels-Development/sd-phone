@@ -206,7 +206,8 @@ export function CaseStoreUI() {
     const catalog = state?.catalog;
     const design = catalog && catalog.styles.length ? cleanDesign(catalog, draft) : null;
     const key = designKey(design);
-    const shown: Design | false = !state ? false
+    // The Phone tab is about the phone itself, so it is shown bare: a case would hide its logo and trims.
+    const shown: Design | false = !state || tab === 'phone' ? false
         : tab === 'mine' ? (selected !== null && state.owned[selected]) || state.equipped
         : design ?? false;
     const shownKey = state ? JSON.stringify(shown) : '';

@@ -149,13 +149,15 @@ export interface PhoneStyle {
 }
 
 /** What this server lets a player choose for the phone itself, and what they have chosen. `looks`
- *  holds the design of the phone on show, and `logos` the logos offered on it. */
+ *  holds the design of the phone on show, and `logos` the logos offered on it. `style` is what the
+ *  phone on show wears, which may be a pick being tried on; `saved` is what the player's phones have. */
 export interface PhoneOptions {
     enabled: boolean;
     looks:   string[];
     logos:   Record<string, string[]>;
     trims:   TrimKind[];
     style:   PhoneStyle | false;
+    saved:   PhoneStyle | false;
 }
 
 /** The phone's build the pictures are drawn for: the regular body or the foldable shut, and its design. */
@@ -393,7 +395,7 @@ function devPhone(color: string, fold: boolean, look: PhoneLook): { frame: strin
 
 /** What the stand-in offers on a design: only that design, and its own logos. */
 function devOptions(look: PhoneLook, style: PhoneStyle | false): PhoneOptions {
-    return { enabled: true, looks: [look], logos: { [look]: DEV_LOGOS[look] }, trims: ['rings', 'bezel', 'buttons'], style };
+    return { enabled: true, looks: [look], logos: { [look]: DEV_LOGOS[look] }, trims: ['rings', 'bezel', 'buttons'], style, saved: style };
 }
 
 /** The browser stand-in for the server. `?casestore=list` is a server without case items, where the
@@ -450,7 +452,7 @@ function readCatalog(c: Partial<Catalog> | undefined): Catalog {
 function phoneOptions(p: Partial<PhoneOptions> | undefined): PhoneOptions {
     const logos: Record<string, string[]> = {};
     for (const look of list<string>(p?.looks)) logos[look] = list(p?.logos?.[look]);
-    return { enabled: p?.enabled === true, looks: list(p?.looks), logos, trims: list(p?.trims), style: p?.style || false };
+    return { enabled: p?.enabled === true, looks: list(p?.looks), logos, trims: list(p?.trims), style: p?.style || false, saved: p?.saved || false };
 }
 
 /** The store as the game opened it, with every list made a real array. */
@@ -609,16 +611,16 @@ export async function removeCase(index: number): Promise<Envelope<{ owned: Desig
     return res;
 }
 
-/** Sets the logo and trims of the player's own phone from a case store's Phone tab. It is free and
- *  applies at once: the game rebuilds the phone on the counter. false goes back to the server's
- *  default phone. */
-export async function stylePhone(style: PhoneStyle | false): Promise<Envelope<PhoneOptions>> {
+/** Tries a logo and trims on the phone on a case store's counter, or with `save` makes them the
+ *  player's own: free, and on every phone of theirs from then on. Either way the game rebuilds the
+ *  phone on the counter. false is the server's default phone. */
+export async function stylePhone(style: PhoneStyle | false, save: boolean): Promise<Envelope<PhoneOptions>> {
     if (!isFiveM) {
         const s = devState();
-        s.phone = { ...s.phone, style };
+        s.phone = { ...s.phone, style, saved: save ? style : s.phone.saved };
         return { success: true, data: copy(s.phone) };
     }
-    const res = await apiCall<PhoneOptions>('sd-phone:casestore:style', { style });
+    const res = await apiCall<PhoneOptions>('sd-phone:casestore:style', { style, save });
     if (res.success && res.data) res.data = phoneOptions(res.data);
     return res;
 }

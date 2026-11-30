@@ -23,6 +23,9 @@ local STYLE_KVP <const> = 'sd-phone:phone-style'
 ---@type PhoneStyle|nil The logo and trims this player likes on their phones. The design is not in
 ---here: that comes with the phone (its item says, configs/phone.lua Items).
 local style
+---@type PhoneStyle|false|nil A style tried on at a case store and not saved yet: false is the server's own
+---phone tried on, nil is nothing tried on. Only the phone on the counter wears it.
+local draft
 ---@type string The design of the phone in use, as its item says.
 local itemLook = rules.DEFAULT_LOOK
 ---@type integer Milliseconds the equipped case is trusted before it is asked for again, so a
@@ -395,10 +398,13 @@ end
 
 ---This player's logo and trims on a phone of a given design.
 ---@param look string? the phone's design; the one in use when left out
+---@param tried boolean? true for the style being tried on at a case store, where there is one
 ---@return PhoneStyle? style nil for the classic phone as the server ships it
-function cases.styleFor(look)
+function cases.styleFor(look, tried)
     local wanted = { look = look or itemLook }
-    for key, value in pairs(style or {}) do
+    local source = style
+    if tried and draft ~= nil then source = draft or nil end
+    for key, value in pairs(source or {}) do
         if key ~= 'look' then wanted[key] = value end
     end
     return cases.offered(wanted)
@@ -421,6 +427,7 @@ end
 ---input is ignored: that comes with the phone.
 ---@param input any a style from the case store; anything that is not one clears both
 function cases.setStyle(input)
+    draft = nil
     local wanted = {}
     for key, value in pairs(type(input) == 'table' and input or {}) do
         if key ~= 'look' then wanted[key] = value end
@@ -434,10 +441,28 @@ function cases.setStyle(input)
     end
 end
 
+---Tries a logo and trims on at a case store without keeping them: only the phone on the counter
+---shows them until cases.setStyle saves them or cases.dropDraft forgets them.
+---@param input any a style from the case store; anything that is not one tries the server's own phone
+function cases.tryStyle(input)
+    local wanted = {}
+    for key, value in pairs(type(input) == 'table' and input or {}) do
+        if key ~= 'look' then wanted[key] = value end
+    end
+    wanted.look = rules.DEFAULT_LOOK
+    draft = rules.style(wanted) or false
+end
+
+---Forgets a style that was tried on and not saved.
+function cases.dropDraft()
+    draft = nil
+end
+
 ---What a case store needs to offer logos and trims for a phone of a given design: the design it
----will be drawn as, the logos that design comes with here, the trims allowed, and the style in use.
+---will be drawn as, the logos that design comes with here, the trims allowed, the style on show
+---(a tried-on one where there is one) and the style saved.
 ---@param look string? the phone's design; the one in use when left out
----@return { enabled: boolean, looks: string[], logos: table<string, string[]>, trims: string[], style: PhoneStyle|false }
+---@return { enabled: boolean, looks: string[], logos: table<string, string[]>, trims: string[], style: PhoneStyle|false, saved: PhoneStyle|false }
 function cases.styleOptions(look)
     look = look or itemLook
     local logos, trims = {}, {}
@@ -450,7 +475,8 @@ function cases.styleOptions(look)
     end
     return {
         enabled = LOOKS ~= nil and (#trims > 0 or choice),
-        looks = { look }, logos = logos, trims = trims, style = cases.styleFor(look) or false,
+        looks = { look }, logos = logos, trims = trims,
+        style = cases.styleFor(look, true) or false, saved = cases.styleFor(look) or false,
     }
 end
 
