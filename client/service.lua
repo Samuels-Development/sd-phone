@@ -21,8 +21,8 @@ local TICK_MS = 1000
 ---@type table Service module; the table returned at end of file.
 local service = {}
 
--- A phone without a SIM may still use Wi-Fi, but cannot use cellular data in
--- device-owned mode. Until the first server push, stock behaviour stays intact.
+---@type boolean False while the phone needs a SIM for cellular data and has none (Wi-Fi still works).
+---True until the server's first SIM state push, so stock behaviour stays intact.
 local cellularDataAllowed = true
 
 ---@type number Last computed level, 0..1.
@@ -36,9 +36,12 @@ local barsOverride = nil
 ---@type boolean True while the phone is on screen; gates the tick entirely.
 local phoneOpen = false
 
+---SIM state push: turns cellular data off while the phone needs a SIM for it (the server sets
+---`simData` in the mode where the phone owns the data) and has none, and tells an open phone.
+---@param state { enabled: boolean, simData: boolean|nil, hasSim: boolean|nil }
 RegisterNetEvent('sd-phone:client:simState', function(state)
     local allowed = not (type(state) == 'table' and state.enabled == true
-        and config.Sim and config.Sim.DataOwner == 'device' and state.hasSim ~= true)
+        and state.simData == true and state.hasSim ~= true)
     if allowed == cellularDataAllowed then return end
     cellularDataAllowed = allowed
     currentData = cellularDataAllowed and celltowers.allows(currentLevel, 'data', THRESHOLDS)

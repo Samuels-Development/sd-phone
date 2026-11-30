@@ -649,6 +649,7 @@ function session.push(source)
         enabled = true,
         device  = deviceLike,
         hasSim  = s ~= nil and s.hasSim or false,
+        simData = state.device,
         number  = s and s.number or nil,
         color   = s and s.color or nil,
         fold    = s and s.active and s.active.name and require('shared.phonefold').item(s.active.name) or nil,

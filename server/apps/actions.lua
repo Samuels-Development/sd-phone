@@ -127,7 +127,7 @@ function actions.install(source, payload)
     end
 
     if not service.allows(source, 'data', cid) then
-        return fail('apps.noService', 'No Service')
+        return fail('apps.noServiceTitle', 'No Service')
     end
 
     local gate = WIFI_GATED[id]
