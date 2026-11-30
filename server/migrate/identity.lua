@@ -55,13 +55,19 @@ end
 ---clash and the phone is skipped: importing it under an identity that cannot also hold the number
 ---would leave a phone carrying data with no service.
 ---
+---A phone whose owner is no longer a character here (deleted, or moved to another slot) still comes
+---across under per-phone keying: its rows key on the number and never on the owner, and whoever
+---holds the item is who opens it. Dropping it would hand that player a phone showing its number
+---and nothing else. Under per-character keying there is no one to give the rows to, so it is
+---skipped as before.
+---
 ---The scheme is decided AND pinned here rather than in a porter: a porter that fails does not stop
 ---the run (see runner.execute), so a porter holding the pin could leave the data porters writing
 ---rows under a keying nothing recorded.
 ---@param cfg table config.Migrate
 ---@param framework { name: 'qb'|'esx' }
 ---@param opts { pin: boolean|nil }|nil pin the scheme for this database (execute, not scan or dry runs)
----@return { resolvedPhones: { cid: string, ownerCid: string, number: string, pin: string|nil }[], numberToCid: table<string, string>, cids: string[], scheme: string, schemeReason: string|nil, dataOwner: string, stats: table }
+---@return { resolvedPhones: { cid: string, ownerCid: string|nil, number: string, pin: string|nil }[], numberToCid: table<string, string>, cids: string[], scheme: string, schemeReason: string|nil, dataOwner: string, stats: table }
 function identity.build(cfg, framework, opts)
     local roster = store.loadRoster(framework.name)
     local phones = store.lbPhones()
@@ -72,7 +78,7 @@ function identity.build(cfg, framework, opts)
     local resolvedPhones, numberToCid, cidSeen, cids = {}, {}, {}, {}
     local perOwner = {}
     local stats = { total = #phones, resolved = 0, unresolved = 0, ambiguous = 0,
-                    multiPhone = 0, collisions = 0, pending = 0 }
+                    multiPhone = 0, collisions = 0, pending = 0, ownerless = 0 }
 
     -- Who already holds each of these numbers here, in one batch rather than a query per phone.
     local holder = {}
@@ -87,8 +93,9 @@ function identity.build(cfg, framework, opts)
 
     for _, p in ipairs(phones) do
         local cid, reason = resolveOwner(p.owner_id, roster, cfg.identifierMode or 'auto')
-        if cid then
-            local number = digits(p.phone_number)
+        local number = digits(p.phone_number)
+        local ownerless = not cid and perPhone and number ~= ''
+        if cid or ownerless then
             local held = (perPhone and number ~= '') and holder[number] or nil
             -- `sim:<number>` is the same literal server/sim/store.lua registers a number under, so
             -- a migrated phone resolves to the profile this import filled the moment it is used.
@@ -96,7 +103,7 @@ function identity.build(cfg, framework, opts)
             -- per-character import of this very phone: key on them and its rows are recognised.
             local rowId = cid
             if perPhone and number ~= '' then
-                rowId = (held == cid) and cid or ('sim:' .. number)
+                rowId = (cid and held == cid) and cid or ('sim:' .. number)
             end
 
             if held and held ~= rowId then
@@ -105,8 +112,12 @@ function identity.build(cfg, framework, opts)
                 resolvedPhones[#resolvedPhones + 1] =
                     { cid = rowId, ownerCid = cid, number = number, pin = pinOf(p.pin) }
                 if number ~= '' then numberToCid[number] = rowId end
-                if not cidSeen[cid] then cidSeen[cid] = true; cids[#cids + 1] = cid end
-                perOwner[cid] = (perOwner[cid] or 0) + 1
+                if cid then
+                    if not cidSeen[cid] then cidSeen[cid] = true; cids[#cids + 1] = cid end
+                    perOwner[cid] = (perOwner[cid] or 0) + 1
+                else
+                    stats.ownerless = stats.ownerless + 1
+                end
                 stats.resolved = stats.resolved + 1
                 if perPhone and number ~= '' and not held then stats.pending = stats.pending + 1 end
             end

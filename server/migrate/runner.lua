@@ -340,6 +340,12 @@ local function execute(opts)
             events.log('info', ('    topping up: %d of %d phones have no data here yet.')
                 :format(s.pending, s.resolved))
         end
+        if (s.ownerless or 0) > 0 then
+            events.log('info', ('    %d %s to a character that no longer exists, and still %s across: '
+                .. 'whoever holds the item keeps its number and data.')
+                :format(s.ownerless, s.ownerless == 1 and 'phone belonged' or 'phones belonged',
+                    s.ownerless == 1 and 'comes' or 'come'))
+        end
         if (s.collisions or 0) > 0 then
             events.log('warn', ('%d phone(s) skipped: a different player here already holds that number.')
                 :format(s.collisions))
