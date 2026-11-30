@@ -162,7 +162,7 @@ end
 ---draw on, so that is said once, here, and the phone stays on the full-screen UI.
 local function ensureDui()
     if duiWanted or duiFailed then return end
-    if not IsModelInCdimage(joaat(MODEL)) then
+    if not IsModelInCdimage(joaat(MODEL)) and not IsModelInCdimage(joaat(MODEL .. '_matte')) then
         return fail(('model %s is not streamed (see PropScreen in configs/phone.lua)'):format(MODEL))
     end
     duiWanted = true

@@ -147,6 +147,9 @@ local function currentClip()
     return CLIPS[action][IsPedInAnyVehicle(cache.ped, true) and 'inCar' or 'onFoot']
 end
 
+---@type table<string, { finish: string, row: integer }> How the props pack colours each frame colour
+---(client.phonetints).
+local TINTS = require 'client.phonetints'
 ---@type boolean Whether this phone has a hinge at all (configs/phone.lua Foldable). Off resolves
 ---the prop through PropPrefix, so the original sd_phone_<colour> models are what gets welded.
 local FOLDABLE <const> = config.Phone.Foldable == true
@@ -183,39 +186,55 @@ local function foldModel(frame, open)
         .. (open and (config.Phone.FoldOpenSuffix or '_open') or '')
 end
 
+---Adds a model to the candidates in both of the ways a props pack may name it: first the one the game
+---colours (the frame colour's finish where the colour was, and the palette row to put on it), then
+---the one that carries its colour itself, which is what packs older than the tint palette stream.
+---@param out { name: string, fold: boolean, look: string?, tint: integer? }[] candidates so far
+---@param frame string frame colour
+---@param pattern string the model's name with %s where the colour goes
+---@param fold boolean whether it is a fold model
+---@param look string|nil the design it is
+local function offer(out, frame, pattern, fold, look)
+    local tint = TINTS[frame]
+    if tint then
+        out[#out + 1] = { name = pattern:format(tint.finish), fold = fold, look = look, tint = tint.row }
+    end
+    out[#out + 1] = { name = pattern:format(frame), fold = fold, look = look }
+end
+
 ---The models to weld for a body state, best first: the fold model when this body uses one, then the
 ---plain phone. A server that has not installed the fold props streams only the plain ones, and the
 ---phone in hand falls back to them instead of vanishing. A phone whose owner picked a design or a
 ---logo (configs/phone.lua Looks) puts that set's models first, named from its stem, and keeps the
 ---server's own as the fallback. With the prop screen on (configs/phone.lua PropScreen) the
 ---DUI-screen model replaces whatever the body state would weld, in the frame colour when the pack
----streams one (<Model>_<colour>).
+---streams one (<Model>_<colour>). Every model that has the colour in its name is offered both ways
+---(offer).
 ---@param frame string frame colour; must be a key of FRAME_COLORS
 ---@param open boolean|nil true for the unfolded body
 ---@param stem string|nil the stem of the picked set's model names (client.cases stem); nil for none
 ---@param look string|nil the design that set is, handed back on its candidates
 ---@param isFold boolean|nil whether the phone is a foldable
----@return { name: string, fold: boolean, look: string? }[] candidates
+---@return { name: string, fold: boolean, look: string?, tint: integer? }[] candidates
 local function propCandidates(frame, open, stem, look, isFold)
     local out = {}
     if pose.modelOverride then
         if stem then
-            out[#out + 1] = { name = ('%s_dui_%s'):format(stem, frame), fold = false, look = look }
+            offer(out, frame, stem .. '_dui_%s', false, look)
             out[#out + 1] = { name = stem .. '_dui', fold = false, look = look }
         end
-        out[#out + 1] = { name = ('%s_%s'):format(pose.modelOverride, frame), fold = false }
+        offer(out, frame, pose.modelOverride .. '_%s', false)
         out[#out + 1] = { name = pose.modelOverride, fold = false }
         return out
     end
     local fold = usesFoldModel(open, isFold)
+    local suffix = open and (config.Phone.FoldOpenSuffix or '_open') or ''
     if stem then
-        if fold then
-            out[#out + 1] = { name = ('%s_fold_%s%s'):format(stem, frame, open and (config.Phone.FoldOpenSuffix or '_open') or ''), fold = true, look = look }
-        end
-        out[#out + 1] = { name = ('%s_%s'):format(stem, frame), fold = false, look = look }
+        if fold then offer(out, frame, stem .. '_fold_%s' .. suffix, true, look) end
+        offer(out, frame, stem .. '_%s', false, look)
     end
-    if fold then out[#out + 1] = { name = foldModel(frame, open), fold = true } end
-    out[#out + 1] = { name = config.Phone.PropPrefix .. frame, fold = false }
+    if fold then offer(out, frame, (config.Phone.FoldPropPrefix or 'sd_phone_fold_') .. '%s' .. suffix, true) end
+    offer(out, frame, config.Phone.PropPrefix .. '%s', false)
     return out
 end
 
@@ -286,6 +305,7 @@ function pose.createProp(ped, frame, wide, open, case, style, fold)
                 local coords = GetEntityCoords(ped)
                 local obj = CreateObject(model, coords.x, coords.y, coords.z, false, true, true)
                 SetEntityCollision(obj, false, false)
+                if candidate.tint then SetObjectTextureVariation(obj, candidate.tint) end
                 local off, rot = propTransform(wide, open, candidate.fold)
                 AttachEntityToEntity(obj, ped, GetPedBoneIndex(ped, config.Phone.PropBone),
                     off.x, off.y, off.z, rot.x, rot.y, rot.z, false, false, false, false, 2, true)
@@ -340,6 +360,7 @@ function pose.createLoose(coords, frame, case, style, fold)
         if not unavailableModels[model] and pcall(lib.requestModel, model, 1500) then
             local obj = CreateObjectNoOffset(model, coords.x, coords.y, coords.z, false, true, true)
             SetEntityCollision(obj, false, false)
+            if candidate.tint then SetObjectTextureVariation(obj, candidate.tint) end
             FreezeEntityPosition(obj, true)
             SetModelAsNoLongerNeeded(model)
             local body = candidate.fold and 'shut' or 'plain'
