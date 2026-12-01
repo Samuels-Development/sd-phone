@@ -32,6 +32,9 @@ local USE_RANGE <const> = 2.2
 local STAND_OFF <const> = 0.8
 ---@type number Metres above the clerk's own position at which the phone stands.
 local STAND_UP <const> = 0.45
+---@type integer Ms the phone on show may take to load. Generous because the screen is faded out while it
+---is stood up, and a first load streams the props' large textures.
+local MODEL_WAIT <const> = 5000
 ---@type number The camera's field of view, in degrees.
 local FOV <const> = 30.0
 ---@type number Share of the screen's width the customizer covers on the right; the phone is centred in the rest.
@@ -332,7 +335,7 @@ local function stage(shop, design, frame, fold, kind)
         wall = startWall(shop.name or '', accentOf((not blocked) and design or nil))
     end
 
-    local phone, body, look = pose.createLoose(centre, frame, (not blocked) and design or nil, cases.styleFor(kind, true), fold)
+    local phone, body, look = pose.createLoose(centre, frame, (not blocked) and design or nil, cases.styleFor(kind, true), fold, MODEL_WAIT)
     if not phone then
         if studio then DeleteObject(studio) end
         if wall then
@@ -481,7 +484,7 @@ RegisterNUICallback('sd-phone:casestore:phone', function(data, cb)
         return
     end
     local blocked = cases.blocked(color)
-    local phone, body, look = pose.createLoose(s.centre, color, (not blocked) and s.design or nil, cases.styleFor(kind, true), fold)
+    local phone, body, look = pose.createLoose(s.centre, color, (not blocked) and s.design or nil, cases.styleFor(kind, true), fold, MODEL_WAIT)
     if not phone then
         cb({ success = false, messageKey = 'cases.storeNoModels', message = 'The phones on show are missing. Is sd-phone-props running?' })
         return
@@ -509,7 +512,7 @@ RegisterNUICallback('sd-phone:casestore:style', function(data, cb)
     end
     local s = scene
     if s then
-        local phone, body, look = pose.createLoose(s.centre, s.frame, s.design, cases.styleFor(s.kind, true), s.fold)
+        local phone, body, look = pose.createLoose(s.centre, s.frame, s.design, cases.styleFor(s.kind, true), s.fold, MODEL_WAIT)
         if phone then
             removePhone(s.phone)
             s.phone, s.body, s.look = phone, body, look

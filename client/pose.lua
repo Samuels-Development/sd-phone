@@ -90,10 +90,32 @@ local inCall = false
 ---@type boolean True while the call's own screen is what the phone is showing. False once it has
 ---been minimised away, which is the one case where a live call is not held to the ear.
 local callUi = true
----@type table<integer, true> Prop models this client has already failed to stream.
+---@type table<integer, true> Prop models the game does not know, so asking for them again is pointless.
+---A model that exists but missed its load timeout is not kept here: it is only slow, and is asked for
+---again next time. Emptied whenever a resource starts, since that can be the props pack arriving.
 local unavailableModels = {}
 ---@type table<integer, true> Fold models already reported missing, so the fallback warns once each.
 local warnedFold = {}
+
+---Loads a prop model. A model the game does not know goes on unavailableModels; one that only missed
+---the timeout does not, so a slow first load (the props' textures are large) is tried again next time
+---instead of leaving the hand and every case store without a phone until the player reconnects.
+---@param model integer model hash
+---@param timeout integer ms to wait for it
+---@return boolean loaded
+local function loadModel(model, timeout)
+    if unavailableModels[model] then return false end
+    if pcall(lib.requestModel, model, timeout) then return true end
+    SetModelAsNoLongerNeeded(model)
+    if not IsModelInCdimage(model) and not IsModelValid(model) then unavailableModels[model] = true end
+    return false
+end
+
+-- A resource starting can be sd-phone-props arriving or coming back after a restart, so forget which
+-- models were missing and let the next prop look again.
+AddEventHandler('onClientResourceStart', function()
+    unavailableModels = {}
+end)
 
 ---Whether our pose applies: the phone is out (or the torch is lit, or a call is live), and the
 ---native cell cam is not the one framing. That native animates its own pose and spawns its own
@@ -300,23 +322,19 @@ end
 function pose.createProp(ped, frame, wide, open, case, style, fold)
     for _, candidate in ipairs(propCandidates(frame, open, cases.stem(style), style and style.look, fold)) do
         local model = joaat(candidate.name)
-        if not unavailableModels[model] then
-            if pcall(lib.requestModel, model, 1000) then
-                local coords = GetEntityCoords(ped)
-                local obj = CreateObject(model, coords.x, coords.y, coords.z, false, true, true)
-                SetEntityCollision(obj, false, false)
-                if candidate.tint then SetObjectTextureVariation(obj, candidate.tint) end
-                local off, rot = propTransform(wide, open, candidate.fold)
-                AttachEntityToEntity(obj, ped, GetPedBoneIndex(ped, config.Phone.PropBone),
-                    off.x, off.y, off.z, rot.x, rot.y, rot.z, false, false, false, false, 2, true)
-                SetModelAsNoLongerNeeded(model)
-                cases.dress(obj, candidate.fold and (open and 'open' or 'shut') or 'plain', case, style, candidate.look)
-                return obj
-            end
+        if loadModel(model, 1000) then
+            local coords = GetEntityCoords(ped)
+            local obj = CreateObject(model, coords.x, coords.y, coords.z, false, true, true)
+            SetEntityCollision(obj, false, false)
+            if candidate.tint then SetObjectTextureVariation(obj, candidate.tint) end
+            local off, rot = propTransform(wide, open, candidate.fold)
+            AttachEntityToEntity(obj, ped, GetPedBoneIndex(ped, config.Phone.PropBone),
+                off.x, off.y, off.z, rot.x, rot.y, rot.z, false, false, false, false, 2, true)
             SetModelAsNoLongerNeeded(model)
-            unavailableModels[model] = true
+            cases.dress(obj, candidate.fold and (open and 'open' or 'shut') or 'plain', case, style, candidate.look)
+            return obj
         end
-        if candidate.fold and not warnedFold[model] then
+        if candidate.fold and unavailableModels[model] and not warnedFold[model] then
             warnedFold[model] = true
             print(('^3[sd-phone]^0 fold prop %s is not streamed, so the plain phone is held instead. Update sd-phone-props to get the foldable models.')
                 :format(candidate.name))
@@ -351,13 +369,14 @@ end
 ---@param case CaseDesign|nil a case to dress it in (client.cases)
 ---@param style PhoneStyle|nil the phone's design and trims (client.cases)
 ---@param fold boolean|nil whether that phone is a foldable
+---@param timeout integer|nil ms to wait for each model to load; 1500 when left out
 ---@return integer? prop the created object, or nil if no candidate model would stream
 ---@return string? body 'plain' or 'shut', for dressing it again
 ---@return string? look the design of the model that was created
-function pose.createLoose(coords, frame, case, style, fold)
+function pose.createLoose(coords, frame, case, style, fold, timeout)
     for _, candidate in ipairs(propCandidates(frame, false, cases.stem(style), style and style.look, fold)) do
         local model = joaat(candidate.name)
-        if not unavailableModels[model] and pcall(lib.requestModel, model, 1500) then
+        if loadModel(model, timeout or 1500) then
             local obj = CreateObjectNoOffset(model, coords.x, coords.y, coords.z, false, true, true)
             SetEntityCollision(obj, false, false)
             if candidate.tint then SetObjectTextureVariation(obj, candidate.tint) end
