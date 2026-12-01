@@ -2,8 +2,9 @@
 local appIds = require 'client.appids'
 
 ---Shows one iOS-style banner in the React app; drops anything without a table payload and a string
----title, and any non-emergency banner for an app disabled in configs/apps.lua.
----@param data table notification payload: app, image, title (required), body, time, appId, emergency
+---title, and any non-emergency banner for an app disabled in configs/apps.lua. The NUI applies
+---`requireInstalledApp` against the active device's installed-app list.
+---@param data table notification payload: app, image, title (required), body, time, appId, emergency, requireInstalledApp
 local function push(data)
     if type(data) ~= 'table' or type(data.title) ~= 'string' then return end
     local target = data.appId or data.app

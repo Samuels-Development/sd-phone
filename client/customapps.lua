@@ -406,13 +406,19 @@ function M.add(data, resource)
         -- Kept raw: server.gates is the only thing that reads a spec, and it sanitises what it is
         -- given. Two readers would be two chances to disagree about what a gate means.
         requires = type(data.requires) == 'table' and data.requires or nil,
+        uninstallOnJobLoss = data.uninstallOnJobLoss == true,
+        jobAllowed = false,
         onOpen   = callable.is(onOpen) and onOpen or nil,
         onClose  = callable.is(data.onClose) and data.onClose or nil,
         onDelete = callable.is(data.onDelete) and data.onDelete or nil,
     }
+    entry.jobAllowed = jobAllows(entry)
     registry[identifier] = entry
     addOrder(identifier)
     pushSet()
+    if entry.uninstallOnJobLoss and not entry.jobAllowed then
+        SendNUIMessage({ action = 'customApps:uninstall', data = { id = identifier } })
+    end
     -- Deferred: add() answers an export call, and refreshGates awaits the server. Registering an app
     -- must not block the calling resource on a round trip.
     if entry.requires then CreateThread(M.refreshGates) end
@@ -543,6 +549,13 @@ end)
 
 ---Job-gated apps appear and disappear with the player's job, so every change re-pushes the list.
 job.onChange(function()
+    for id, entry in pairs(registry) do
+        local allowed = jobAllows(entry)
+        if entry.uninstallOnJobLoss and entry.jobAllowed and not allowed then
+            SendNUIMessage({ action = 'customApps:uninstall', data = { id = id } })
+        end
+        entry.jobAllowed = allowed
+    end
     pushSet()
     -- A `requires` may name jobs too, and only the server evaluates those, so the cached verdicts
     -- are stale the moment the job moves.

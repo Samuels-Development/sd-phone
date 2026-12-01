@@ -69,7 +69,7 @@ import { ThemeProvider, useTheme, useThemeStore } from '@/stores/themeStore';
 import { useCallStore } from '@/stores/callStore';
 import type { AppDef, SimStatePush } from '@/core/types';
 import { listInstalledApps, installApp, uninstallApp, loadHomeLayout, saveHomeLayout, parseLayout, type SavedLayout } from '@/apps/appstore/appsApi';
-import { clearCustomInstalled, customToAppDef, isCustomApp, setCustomAppsProfile, setCustomInstalled, useCustomApps, useCustomAppsStore, withCustomInstalled } from '@/stores/customAppsStore';
+import { clearCustomInstalled, customToAppDef, isCustomApp, isCustomInstalled, setCustomAppsProfile, setCustomInstalled, useCustomApps, useCustomAppsStore, withCustomInstalled } from '@/stores/customAppsStore';
 import { resolveWallpaper } from '@/shell/wallpapers';
 import { NoSimScreen } from '@/shell/NoSimScreen';
 import { useNoService, useNoSim, useSimStore } from '@/stores/simStore';
@@ -273,6 +273,16 @@ function AppContent() {
     const customAppsProfileRevisionRef          = useRef(0);
     const appProfileRef                         = useRef<string | undefined>(undefined);
     const downloadProfileRef                    = useRef<string | undefined>(undefined);
+    const appProfileReadyRef                    = useRef(false);
+    const pendingJobUninstallsRef                = useRef(new Set<string>());
+    const uninstallCustomAppRef                  = useRef<(id: string) => void>(() => {});
+    const flushPendingJobUninstalls = useCallback(() => {
+        if (!appProfileReadyRef.current) return;
+        for (const id of pendingJobUninstallsRef.current) {
+            if (isCustomInstalled(id, appProfileRef.current)) uninstallCustomAppRef.current(id);
+        }
+        pendingJobUninstallsRef.current.clear();
+    }, []);
     const lastOpenAppRef                        = useRef<AppId | null>(null);
     const [battery,         setBattery]         = useState<number>(100);
     const [currentApp,      setCurrentApp]      = useState<AppId | null>(null);
@@ -410,6 +420,7 @@ function AppContent() {
     }, [resetProfileUi]);
 
     useNuiEvent('sd-phone:client:characterLoaded', useCallback(() => {
+        appProfileReadyRef.current = false;
         useThemeStore.getState().hydrate();
         useLocaleStore.getState().hydrate();
         void useNotifPrefsStore.getState().hydrate();
@@ -420,9 +431,9 @@ function AppContent() {
         appProfileRef.current = data.sim?.device ? data.sim.profile : undefined;
         downloadProfileRef.current = customAppsProfileFor(data.sim);
         useDownloadStore.getState().setProfile(downloadProfileRef.current);
-        if (data.sim && setCustomAppsProfile(customAppsProfileFor(data.sim))) {
-            customAppsProfileRevisionRef.current += 1;
-        }
+        if (setCustomAppsProfile(customAppsProfileFor(data.sim))) customAppsProfileRevisionRef.current += 1;
+        appProfileReadyRef.current = true;
+        flushPendingJobUninstalls();
         registerRuntimeLocales(data.locales);
         useDirectionStore.getState().setForceLtr(data.forceLtr === true);
         if (data.locale) useLocaleStore.getState().applyServerDefault(data.locale);
@@ -475,7 +486,7 @@ function AppContent() {
         if (isFiveM) void fetchNui<Record<string, number>>('sd-phone:badges:get').then(m => useBadgeStore.getState().setServer(m ?? {}));
         if (isFiveM) void fetchNui<{ on: boolean }>('sd-phone:flashlight:state').then(r => setFlashlightOn(!!r?.on));
         useCustomAppsStore.getState().hydrate();
-    }, []));
+    }, [flushPendingJobUninstalls]));
 
     useNuiEvent('sd-phone:apps', useCallback((data) => {
         if (!data) return;
@@ -486,26 +497,32 @@ function AppContent() {
     }, []));
 
     useNuiEvent('sd-phone:simState', useCallback((data) => {
-        if (data && setCustomAppsProfile(customAppsProfileFor(data))) {
-            const revision = ++customAppsProfileRevisionRef.current;
+        if (data) {
+            const profileChanged = setCustomAppsProfile(customAppsProfileFor(data));
             appProfileRef.current = data.device ? data.profile : undefined;
             downloadProfileRef.current = customAppsProfileFor(data);
             useDownloadStore.getState().setProfile(downloadProfileRef.current);
-            setInstalledApps(new Set());
-            setAppsReady(false);
-            void listInstalledApps().then(ids => {
-                if (revision === customAppsProfileRevisionRef.current) {
-                    setInstalledApps(withCustomInstalled(ids));
-                    setAppsReady(true);
-                }
-            }).catch(() => {});
+            appProfileReadyRef.current = true;
+            flushPendingJobUninstalls();
+            if (profileChanged) {
+                const revision = ++customAppsProfileRevisionRef.current;
+                setInstalledApps(new Set());
+                setAppsReady(false);
+                void listInstalledApps().then(ids => {
+                    if (revision === customAppsProfileRevisionRef.current) {
+                        setInstalledApps(withCustomInstalled(ids));
+                        setAppsReady(true);
+                    }
+                }).catch(() => {});
+            }
         }
         useSimStore.getState().apply(data);
         applySimProfile(data?.enabled, data?.hasSim, data?.number, data?.device, data?.profile);
         syncSimNumber(data);
-    }, [applySimProfile]));
+    }, [applySimProfile, flushPendingJobUninstalls]));
 
     useNuiEvent('sd-phone:profileReset', useCallback(() => {
+        appProfileReadyRef.current = false;
         resetProfileUi();
     }, [resetProfileUi]));
 
@@ -801,14 +818,14 @@ function AppContent() {
         useDownloadStore.getState().start(id, !wasIdle, downloadProfile);
         if (wasIdle) pumpDownloads();
     }, [pumpDownloads]);
-    const handleUninstallApp = useCallback((id: string) => {
+    const handleUninstallApp = useCallback((id: string, forceCustom = false) => {
         const revision = customAppsProfileRevisionRef.current;
         const profile = appProfileRef.current;
         setInstalledApps(prev => { const n = new Set(prev); n.delete(id); return n; });
         setRetained(prev => prev.filter(x => x !== id));
         setRecentApps(prev => prev.filter(x => x !== id));
         setForegroundKeys(m => { const n = { ...m }; delete n[id]; return n; });
-        if (isCustomApp(id)) { setCustomInstalled(id, false); void fetchNui('customApps/lifecycle', { id, action: 'uninstall' }); }
+        if (forceCustom || isCustomApp(id)) { setCustomInstalled(id, false, profile); void fetchNui('customApps/lifecycle', { id, action: 'uninstall' }); }
         else void uninstallApp(id, profile).then(ids => {
             if (revision === customAppsProfileRevisionRef.current) setInstalledApps(withCustomInstalled(ids));
         }).catch(() => {
@@ -817,6 +834,15 @@ function AppContent() {
             }
         });
     }, []);
+    uninstallCustomAppRef.current = (id) => handleUninstallApp(id, true);
+    useNuiEvent('customApps:uninstall', useCallback((data) => {
+        if (typeof data?.id !== 'string') return;
+        if (!appProfileReadyRef.current) {
+            pendingJobUninstallsRef.current.add(data.id);
+            return;
+        }
+        if (isCustomInstalled(data.id, appProfileRef.current)) handleUninstallApp(data.id, true);
+    }, [handleUninstallApp]));
     const handleSaveLayout = useCallback((layout: SavedLayout) => {
         saveHomeLayout(layout, appProfileRef.current);
     }, []);
@@ -974,6 +1000,8 @@ function AppContent() {
     currentAppRef.current = currentApp;
     useNuiEvent('sd-phone:notification', useCallback((data) => {
         const target = data.appId ?? data.app;
+        if (data.requireInstalledApp && (!target
+            || !useInstalledAppsStore.getState().apps.some(app => app.id === target))) return;
         if (data.quietInApp && target && target === currentAppRef.current) return;
         const pref = target ? prefFor(target) : DEFAULT_PREF;
         if (!pref.enabled) return;

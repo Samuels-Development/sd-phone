@@ -49,6 +49,10 @@ export function setCustomInstalled(id: string, installed: boolean, profile = act
     writeJson(installedKey(profile), [...set]);
 }
 
+export function isCustomInstalled(id: string, profile = activeProfile): boolean {
+    return readInstalled(installedKey(profile)).includes(id);
+}
+
 export function withCustomInstalled(ids: Iterable<string>): Set<string> {
     return new Set([...ids, ...readInstalled()]);
 }
