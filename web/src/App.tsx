@@ -835,14 +835,14 @@ function AppContent() {
         });
     }, []);
     uninstallCustomAppRef.current = (id) => handleUninstallApp(id, true);
+    // Queued, never applied on arrival: on a character switch the job moves before the phone hears
+    // about the new character, so applying it now could take the app off the previous character.
+    // The next SIM push or phone open says whose apps are showing and flushes the queue into those.
+    // A job-gated app is hidden the moment the job goes, so waiting for that costs nothing visible.
     useNuiEvent('customApps:uninstall', useCallback((data) => {
         if (typeof data?.id !== 'string') return;
-        if (!appProfileReadyRef.current) {
-            pendingJobUninstallsRef.current.add(data.id);
-            return;
-        }
-        if (isCustomInstalled(data.id, appProfileRef.current)) handleUninstallApp(data.id, true);
-    }, [handleUninstallApp]));
+        pendingJobUninstallsRef.current.add(data.id);
+    }, []));
     const handleSaveLayout = useCallback((layout: SavedLayout) => {
         saveHomeLayout(layout, appProfileRef.current);
     }, []);
