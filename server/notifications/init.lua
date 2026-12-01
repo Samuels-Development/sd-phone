@@ -7,24 +7,41 @@ local settingsStore = require 'server.settings.store'
 local notifications = {}
 
 ---Shared relay behind both notification exports: shape-checks the payload, then pushes the
----banner. Returns false on a non-number source, non-table data, or missing title.
+---banner. `options.requireInstalledApp` marks the banner for a check against the active device's
+---installed-app list in the NUI, where custom-app installation state is stored. Returns false on
+---a non-number source, non-table data, or missing title/app id for a gated notification.
 ---@param source number player server id
 ---@param data table notification payload
+---@param options? { requireInstalledApp?: boolean } delivery options
 ---@return boolean sent
-local function relay(source, data)
+local function relay(source, data, options)
     if type(source) ~= 'number' then return false end
     if type(data) ~= 'table' or type(data.title) ~= 'string' then return false end
+
+    if type(options) == 'table' and options.requireInstalledApp == true then
+        local appId = data.appId or data.app
+        if type(appId) ~= 'string' or appId == '' then return false end
+
+        local notification = {}
+        for key, value in pairs(data) do notification[key] = value end
+        notification.requireInstalledApp = true
+        data = notification
+    end
+
     TriggerClientEvent('sd-phone:client:notify', source, data)
     return true
 end
 
 ---Sends an iOS-style phone notification to a player from any resource. `data.title` is
----required; optional fields are `app`, `image`, `body`, `time`, and `appId`.
+---required; optional fields are `app`, `image`, `body`, `time`, and `appId`. Pass
+---`{ requireInstalledApp = true }` as the third argument to suppress it unless the target app is
+---installed on the player's active device.
 ---@param source number player server id
 ---@param data table notification payload
+---@param options? { requireInstalledApp?: boolean } delivery options
 ---@return boolean sent
-exports('notify', function(source, data)
-    return relay(source, data)
+exports('notify', function(source, data, options)
+    return relay(source, data, options)
 end)
 
 ---Sends an emergency alert: the same banner funnel, flagged so the phone gives it the alert
