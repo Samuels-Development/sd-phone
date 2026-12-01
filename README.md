@@ -60,16 +60,6 @@ Use it full-screen, or switch on DUI mode and the live UI runs on the phone in y
 
 <p align="center"><sub>Left: the default full-screen phone. Right: the optional <a href="#dui-phone-option-ui-on-the-held-prop">DUI mode</a>.</sub></p>
 
-## Custom cases
-
-Players design their own phone case at a case store, on their own phone in a 3D studio booth, and everyone sees it on the phone in their hand. [How cases work](#phone-cases).
-
-<p align="center"><a href="docs/previews/08-case-store.webp"><img src="docs/previews/08-case-store.webp" alt="The case store: the player's phone in a studio booth wearing a camo rugged case with a ring and a tag charm, beside the customizer with its style, colour, pattern, accessory, charm and sticker steps and the price list" width="960" /></a></p>
-
-<p align="center"><a href="docs/previews/09-case-designs.webp"><img src="docs/previews/09-case-designs.webp" alt="Eight cases designed at a case store: leather with a tassel, gloss with waves, rugged camo with a ring, dotted fabric with pearls, carbon with a grip, a wallet case, marble and splatter" width="960" /></a></p>
-
-<p align="center"><sub>Captured in game at a case store. Every design above was put together in the customizer.</sub></p>
-
 ## Support Me
 
 If you're enjoying sd-phone and want to support my work, consider picking up a script from [Samuel's Development](https://fivem.samueldev.shop). Every purchase helps me keep building and improving resources like sd-phone. Browse Petty Crimes, Advanced Crafting, Horde, Smash Down, and more to find something for your server.
@@ -111,6 +101,16 @@ Captured from the browser demo using sample data. Click an image for the full 19
 > [!TIP]
 > **Got computers? [sd-computers](https://github.com/Samuels-Development/sd-computers) puts this phone on every desk in the city.**
 > A free desktop for any computer prop. With both running, the phone's mail, texts, notes, contacts and gallery are on the desktop, and Weazel News, the Marketplace and the city's other apps are live websites in its browser. Needs sd-phone v1.0.7 or newer. [More below](#works-with-sd-computers).
+
+## Custom cases
+
+Players design their own phone case at a case store, on their own phone in a 3D studio booth, and everyone sees it on the phone in their hand. [How cases work](#phone-cases).
+
+<p align="center"><a href="docs/previews/08-case-store.webp"><img src="docs/previews/08-case-store.webp" alt="The case store: the player's phone in a studio booth wearing a camo rugged case with a ring and a tag charm, beside the customizer with its style, colour, pattern, accessory, charm and sticker steps and the price list" width="960" /></a></p>
+
+<p align="center"><a href="docs/previews/09-case-designs.webp"><img src="docs/previews/09-case-designs.webp" alt="Eight cases designed at a case store: leather with a tassel, gloss with waves, rugged camo with a ring, dotted fabric with pearls, carbon with a grip, a wallet case, marble and splatter" width="960" /></a></p>
+
+<p align="center"><sub>Captured in game at a case store. Every design above was put together in the customizer.</sub></p>
 
 ## Powered by Fivemanage
 
