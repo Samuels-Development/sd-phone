@@ -130,6 +130,10 @@ export function getLocale(): string {
     return currentCode;
 }
 
+export function usesMetricUnits(code = currentCode): boolean {
+    return code.toLowerCase() === 'pt-br';
+}
+
 export function getCatalogVersion(): number {
     return catalogVersion;
 }

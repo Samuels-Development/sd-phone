@@ -15,6 +15,7 @@ export function LanguageRegionPage({ onBack }: { onBack: () => void }) {
     const [picking, setPicking] = useState(false);
 
     const current = SUPPORTED_LOCALES.find(o => o.code === locale)?.name ?? 'English';
+    const isBrazilianPortuguese = locale.toLowerCase() === 'pt-br';
 
     const subNode = picking ? (
         <LanguagePickerPage
@@ -28,18 +29,39 @@ export function LanguageRegionPage({ onBack }: { onBack: () => void }) {
         <SubPage title={t('settings.languageRegion', 'Language & Region')} onBack={onBack} sub={subNode}>
             <ListGroup>
                 <ListRow label={t('settings.language', 'Language')} value={current} onPress={() => setPicking(true)} divider />
-                <ListRow label={t('settings.region', 'Region')}   value={t('settings.regionUnitedStates', 'United States')} />
+                <ListRow
+                    label={t('settings.region', 'Region')}
+                    value={isBrazilianPortuguese
+                        ? t('settings.regionBrazil', 'Brazil')
+                        : t('settings.regionUnitedStates', 'United States')}
+                />
             </ListGroup>
 
             <ListGroup header={t('settings.regionFormats', 'Region formats')}>
                 <ListRow label={t('settings.calendar', 'Calendar')}    value={t('settings.calendarGregorian', 'Gregorian')} divider />
-                <ListRow label={t('settings.temperature', 'Temperature')} value={t('settings.temperatureFahrenheit', '°F')} divider />
-                <ListRow label={t('settings.measurement', 'Measurement')} value={t('settings.measurementImperial', 'Imperial')} />
+                <ListRow
+                    label={t('settings.temperature', 'Temperature')}
+                    value={isBrazilianPortuguese
+                        ? t('settings.temperatureCelsius', '°C')
+                        : t('settings.temperatureFahrenheit', '°F')}
+                    divider
+                />
+                <ListRow
+                    label={t('settings.measurement', 'Measurement')}
+                    value={isBrazilianPortuguese
+                        ? t('settings.measurementMetric', 'Metric')
+                        : t('settings.measurementImperial', 'Imperial')}
+                />
             </ListGroup>
 
             <ListGroup header={t('settings.numberFormats', 'Number formats')}>
                 <ListRow label={t('settings.number', 'Number')}   value={t('settings.numberSample', '1,234.56')} chevron={false} divider />
-                <ListRow label={t('settings.currency', 'Currency')} value="USD ($)"           chevron={false} divider />
+                <ListRow
+                    label={t('settings.currency', 'Currency')}
+                    value="USD ($)"
+                    chevron={false}
+                    divider
+                />
                 <ListRow label={t('settings.date', 'Date')}     value={formatMediumDate(new Date())} chevron={false} divider />
                 <ListRow label={t('settings.time', 'Time')}     value={t('settings.timeSample', '8:22 PM')} chevron={false} />
             </ListGroup>
