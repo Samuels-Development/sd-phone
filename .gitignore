@@ -24,4 +24,8 @@ tests/
 
 # Local-only migration test helper (never shipped).
 server/devswap.lua
+
+# Local-only prop test helper, /phoneprop (never shipped).
+server/devprop.lua
+client/devprop.lua
 .secret

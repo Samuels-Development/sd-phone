@@ -1457,6 +1457,8 @@ require 'client.compat.qssmartphone'
 require 'client.compat.gksphone'
 require 'client.compat.roadphone'
 require 'client.compat.qbphone'
+-- Optional local-only helper (/phoneprop); absent on every install but a developer's.
+pcall(require, 'client.devprop')
 
 ---Tells custom apps the phone is up: every export exists once this fires, on every start of sd-phone.
 ---Apps register on it (AddEventHandler('sd-phone:ready', register)) instead of polling the resource state.

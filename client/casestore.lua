@@ -12,6 +12,8 @@ local notify = require 'bridge.client.notify'
 local locale = require 'bridge.shared.locale'
 ---@type table Cases rules (shared.cases): the palette a case's colours are rows of.
 local rules = require 'shared.cases'
+---@type table Phone store (client.phonestore): the phones the same clerks sell, as a second option.
+local phonestore = require 'client.phonestore'
 
 ---@type table Case store module; the table returned at end of file. A case store is a clerk in the
 ---world. Talking to them stands the player's own phone in front of a camera, where it turns under
@@ -597,6 +599,30 @@ RegisterNUICallback('sd-phone:casestore:close', function(_, cb)
     cb({ ok = true })
 end)
 
+---What a store offers on its clerk, or on its spot when it has none: the case studio, and the
+---phones themselves when the phone store is on.
+---@param index integer position in config.Cases.Stores
+---@return table[] options target options
+local function storeOptions(index)
+    local options = { {
+        name     = 'sd-phone:casestore',
+        icon     = 'fas fa-mobile-screen',
+        label    = locale.t('cases.storeTarget', 'Customise Your Phone & Case'),
+        distance = 2.5,
+        onSelect = function() casestore.open(index) end,
+    } }
+    if phonestore.ENABLED then
+        table.insert(options, 1, {
+            name     = 'sd-phone:phonestore',
+            icon     = 'fas fa-bag-shopping',
+            label    = locale.t('phonestore.target', 'Buy a Phone'),
+            distance = 2.5,
+            onSelect = function() phonestore.open() end,
+        })
+    end
+    return options
+end
+
 ---Creates a store's clerk.
 ---@param index integer position in config.Cases.Stores
 ---@param shop table the store
@@ -613,13 +639,7 @@ local function spawnClerk(index, shop)
     clerks[index] = ped
     target.onReady(function()
         if clerks[index] ~= ped then return end
-        target.addLocalEntity(ped, { {
-            name     = 'sd-phone:casestore',
-            icon     = 'fas fa-mobile-screen',
-            label    = locale.t('cases.storeTarget', 'Customise Your Phone & Case'),
-            distance = 2.5,
-            onSelect = function() casestore.open(index) end,
-        } })
+        target.addLocalEntity(ped, storeOptions(index))
     end)
 end
 
@@ -629,7 +649,10 @@ local function removeClerk(index)
     local ped = clerks[index]
     if not ped then return end
     clerks[index] = nil
-    if target.system then target.removeLocalEntity(ped, locale.t('cases.storeTarget', 'Customise Your Phone & Case')) end
+    if target.system then
+        target.removeLocalEntity(ped, locale.t('cases.storeTarget', 'Customise Your Phone & Case'))
+        if phonestore.ENABLED then target.removeLocalEntity(ped, locale.t('phonestore.target', 'Buy a Phone')) end
+    end
     if DoesEntityExist(ped) then DeleteEntity(ped) end
 end
 
@@ -644,7 +667,7 @@ local function addBlip(shop)
     SetBlipScale(blip, tonumber(cfg.scale) or 0.7)
     SetBlipAsShortRange(blip, true)
     BeginTextCommandSetBlipName('STRING')
-    AddTextComponentSubstringPlayerName(cfg.label or 'Phone Cases')
+    AddTextComponentSubstringPlayerName(phonestore.ENABLED and (cfg.label or 'Phone Store & Cases') or (cfg.casesLabel or 'Phone Cases'))
     EndTextCommandSetBlipName(blip)
 end
 
@@ -664,7 +687,7 @@ for index, shop in ipairs(STORES) do
             removeClerk(index)
         end
         function point:nearby()
-            if target.system or scene then
+            if target.system or scene or phonestore.isOpen() then
                 if prompted then prompted = false; lib.hideTextUI() end
                 return
             end
@@ -672,7 +695,9 @@ for index, shop in ipairs(STORES) do
             if near ~= prompted then
                 prompted = near
                 if near then
-                    lib.showTextUI(locale.t('cases.storePrompt', '[E] Customise your phone & case'))
+                    lib.showTextUI(phonestore.ENABLED
+                        and locale.t('phonestore.prompt', '[E] Customise your phone & case  \n[G] Buy a phone')
+                        or locale.t('cases.storePrompt', '[E] Customise your phone & case'))
                 else
                     lib.hideTextUI()
                 end
@@ -681,6 +706,10 @@ for index, shop in ipairs(STORES) do
                 lib.hideTextUI()
                 prompted = false
                 CreateThread(function() casestore.open(index) end)
+            elseif near and phonestore.ENABLED and IsControlJustReleased(0, 47) then
+                lib.hideTextUI()
+                prompted = false
+                CreateThread(phonestore.open)
             end
         end
 
@@ -688,13 +717,7 @@ for index, shop in ipairs(STORES) do
             target.onReady(function()
                 target.addSphereZone({
                     name = 'sd-phone:casestore:' .. index, coords = at, radius = 1.2,
-                    options = { {
-                        name     = 'sd-phone:casestore',
-                        icon     = 'fas fa-mobile-screen',
-                        label    = locale.t('cases.storeTarget', 'Customise Your Phone & Case'),
-                        distance = 2.5,
-                        onSelect = function() casestore.open(index) end,
-                    } },
+                    options = storeOptions(index),
                 })
             end)
         end

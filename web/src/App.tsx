@@ -123,6 +123,7 @@ function customAppsProfileFor(sim?: SimStatePush): string | undefined {
 const AdminPanel  = lazy(() => import('@/admin/AdminPanel').then(m => ({ default: m.AdminPanel })));
 const PayphoneUI  = lazy(() => import('@/payphone/PayphoneUI').then(m => ({ default: m.PayphoneUI })));
 const CaseStoreUI = lazy(() => import('@/casestore/CaseStoreUI').then(m => ({ default: m.CaseStoreUI })));
+const PhoneStoreUI = lazy(() => import('@/phonestore/PhoneStoreUI').then(m => ({ default: m.PhoneStoreUI })));
 const RaceOverlay = lazy(() => import('@/apps/racing/hud/RaceOverlay').then(m => ({ default: m.RaceOverlay })));
 const SetupFlow        = lazy(() => import('@/shell/SetupFlow').then(m => ({ default: m.SetupFlow })));
 const SignRequestLayer = lazy(() => import('@/apps/documents/SignRequestLayer').then(m => ({ default: m.SignRequestLayer })));
@@ -217,6 +218,7 @@ export function App() {
                         {device.admin && <AdminPanel />}
                         {!demoAdminOnly && device.payphone && <PayphoneUI />}
                         {!demoAdminOnly && <CaseStoreUI />}
+                        {!demoAdminOnly && <PhoneStoreUI />}
                         {!demoAdminOnly && device.id === 'phone' && <RaceOverlay />}
                     </Suspense>
                 </MusicProvider>

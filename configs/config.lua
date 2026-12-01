@@ -18,6 +18,7 @@ local config = {
     -- Per-group settings (one file each).
     Framework   = require 'configs.framework',    -- ox_core group type mapping (other frameworks need none)
     Phone       = require 'configs.phone',        -- open/close, keybind, safety blocks
+    PhoneStore  = require 'configs.phonestore',   -- the phones the case stores' clerks sell
     Lockscreen  = require 'configs.lockscreen',    -- wallpaper, clock format
     Apps        = require 'configs.apps',          -- dock, wallpaper, app catalog + enable flags
     StatusBar   = require 'configs.statusbar',     -- carrier / signal / battery

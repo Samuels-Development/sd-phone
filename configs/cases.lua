@@ -34,16 +34,20 @@ return {
     MaxOwned = 12,      -- only without items: designs a character can keep
 
     -- Where cases are sold: by default outside two of the Digital Den electronics shops, whose own
-    -- interiors cannot be entered. Each store is a clerk to talk to (with a target resource) or a spot to
-    -- stand on and press E (without one), and a blip on the map.
+    -- interiors cannot be entered, and at the LifeInvader office's front doors. Each store is a clerk
+    -- to talk to (with a target resource) or a spot to stand on (without one), and a blip on the map.
+    -- The same clerks sell the phones themselves (configs/phonestore.lua), as a second option.
     --   coords  where the clerk stands, and which way they face (the 4th number)
     --   ped     the clerk's model; false for no clerk, just the spot
     --   blip    false to leave this store off the map
     Stores = {
-        { name = 'Digital Den Little Seoul', coords = vec4(-658.85, -854.77, 24.51, 358.96), ped = 'a_m_y_hipster_02' },   -- Vespucci Boulevard and Palomino Avenue, outside the shop
-        { name = 'Digital Den Mirror Park',  coords = vec4(1137.70, -470.50, 66.64, 255.0), ped = 'a_f_y_hipster_02' },   -- Mirror Park Boulevard, at the shop door
+        { name = 'Digital Den Little Seoul', coords = vec4(-658.85, -854.77, 24.51, 358.96), ped = 'a_m_y_hipster_02' },   -- Vespucci Boulevard and Palomino Avenue
+        { name = 'Digital Den Mirror Park',  coords = vec4(1137.70, -470.50, 66.64, 255.0), ped = 'a_f_y_hipster_02' },   -- Mirror Park Boulevard, at the shop's door
+        { name = 'LifeInvader',              coords = vec4(-1078.90, -260.75, 37.79, 207.8), ped = 'a_m_y_business_02' },  -- Rockford Hills, beside the office's front doors
     },
-    Blip = { sprite = 459, colour = 47, scale = 0.7, label = 'Phone Cases' },   -- false for no blips at all
+    -- The stores' blip. `label` names a store that sells phones as well (configs/phonestore.lua);
+    -- `casesLabel` one that only sells cases.
+    Blip = { sprite = 459, colour = 47, scale = 0.7, label = 'Phone Store & Cases', casesLabel = 'Phone Cases' },   -- false for no blips at all
     Radius = 8.0,       -- metres from a store's clerk within which a case can be bought
 
     -- The phone on show stands in a studio (sd_case_studio in sd-phone-props): a dark room with a

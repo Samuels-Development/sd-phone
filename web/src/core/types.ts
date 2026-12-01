@@ -13,6 +13,7 @@ import type {
 import type { VUser as VibezUser } from '@/apps/vibez/data';
 import type { Reaction } from '@/shared/chat/data';
 import type { StoreState } from '@/casestore/casesApi';
+import type { PhoneStoreState } from '@/phonestore/PhoneStoreUI';
 import type { PhoneDesign } from '@/shell/shells';
 
 export interface OpenPayload {
@@ -399,6 +400,8 @@ export type NuiMessage =
     | { action: 'sd-phone:payphone:incomingEnded'; data: { channel: number } }
     | { action: 'sd-phone:casestore:open';  data: Partial<StoreState> }
     | { action: 'sd-phone:casestore:close' }
+    | { action: 'sd-phone:phonestore:open'; data: Partial<PhoneStoreState> }
+    | { action: 'sd-phone:phonestore:close' }
     | { action: 'sd-phone:radio:status';   data: { on: boolean; freq: number; standby?: boolean } }
     | { action: 'sd-phone:radio:onair';    data: { active: boolean } }
     | { action: 'sd-phone:radio:count';    data: { count: number } }

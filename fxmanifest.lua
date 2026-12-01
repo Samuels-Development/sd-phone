@@ -36,6 +36,7 @@ files {
     'configs/*.lua',
     'client/**.lua',
     'locales/*.json',
+    'images/*.png', -- the phone items' pictures, shown by the phone store's page (client/phonestore.lua)
     'web/build/index.html',
     'web/build/uploader.html',
     'web/dui/phone.html', -- optional prop screen DUI page (configs/phone.lua PropScreen)

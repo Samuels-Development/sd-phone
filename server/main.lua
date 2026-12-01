@@ -79,6 +79,7 @@ require 'server.devseed.init'
 -- Optional local-only helpers; absent on every install but a developer's, so a missing file is
 -- expected rather than an error.
 pcall(require, 'server.devswap')
+pcall(require, 'server.devprop')
 require 'server.notifications.init'
 require 'server.notes.init'
 require 'server.search.init'
@@ -109,6 +110,7 @@ require 'server.clock.init'
 require 'server.cookie.init'
 require 'server.stocks.init'
 require 'server.cases.init'
+require 'server.phonestore.init'
 require 'server.chess.init'
 require 'server.connectfour.init'
 require 'server.games.chips'
