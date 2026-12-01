@@ -58,7 +58,7 @@ export function LanguageRegionPage({ onBack }: { onBack: () => void }) {
                 <ListRow label={t('settings.number', 'Number')}   value={t('settings.numberSample', '1,234.56')} chevron={false} divider />
                 <ListRow
                     label={t('settings.currency', 'Currency')}
-                    value={isBrazilianPortuguese ? 'BRL (R$)' : 'USD ($)'}
+                    value="USD ($)"
                     chevron={false}
                     divider
                 />
