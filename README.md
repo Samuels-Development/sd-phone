@@ -60,6 +60,16 @@ Use it full-screen, or switch on DUI mode and the live UI runs on the phone in y
 
 <p align="center"><sub>Left: the default full-screen phone. Right: the optional <a href="#dui-phone-option-ui-on-the-held-prop">DUI mode</a>.</sub></p>
 
+## Custom cases
+
+Players design their own phone case at a case store, on their own phone in a 3D studio booth, and everyone sees it on the phone in their hand. [How cases work](#phone-cases).
+
+<p align="center"><a href="docs/previews/08-case-store.webp"><img src="docs/previews/08-case-store.webp" alt="The case store: the player's phone in a studio booth wearing a camo rugged case with a ring and a tag charm, beside the customizer with its style, colour, pattern, accessory, charm and sticker steps and the price list" width="960" /></a></p>
+
+<p align="center"><a href="docs/previews/09-case-designs.webp"><img src="docs/previews/09-case-designs.webp" alt="Eight cases designed at a case store: leather with a tassel, gloss with waves, rugged camo with a ring, dotted fabric with pearls, carbon with a grip, a wallet case, marble and splatter" width="960" /></a></p>
+
+<p align="center"><sub>Captured in game at a case store. Every design above was put together in the customizer.</sub></p>
+
 ## Support Me
 
 If you're enjoying sd-phone and want to support my work, consider picking up a script from [Samuel's Development](https://fivem.samueldev.shop). Every purchase helps me keep building and improving resources like sd-phone. Browse Petty Crimes, Advanced Crafting, Horde, Smash Down, and more to find something for your server.
@@ -191,12 +201,6 @@ npm run build
 ### Phone cases
 
 Players dress their phone in a case that everyone sees on the phone in their hand. A case is a shell in one of seven styles and 64 colours, with an optional pattern, back accessory, swinging charm and sticker (an icon, a brand, or one of the player's own gallery photos). The models come from [sd-phone-props](https://github.com/Samuels-Development/sd-phone-props).
-
-<p align="center"><a href="docs/previews/08-case-store.webp"><img src="docs/previews/08-case-store.webp" alt="The case store: the player's phone in a studio booth wearing a camo rugged case with a ring and a tag charm, beside the customizer with its style, colour, pattern, accessory, charm and sticker steps and the price list" width="960" /></a></p>
-
-<p align="center"><a href="docs/previews/09-case-designs.webp"><img src="docs/previews/09-case-designs.webp" alt="Eight cases designed at a case store: leather with a tassel, gloss with waves, rugged camo with a ring, dotted fabric with pearls, carbon with a grip, a wallet case, marble and splatter" width="960" /></a></p>
-
-<p align="center"><sub>Captured in game at a case store. Every design above was put together in the customizer.</sub></p>
 
 - **Case stores:** cases are designed and bought at stores in the world (`Stores` in `configs/cases.lua`: a clerk, a blip, a price list). Talking to the clerk stands the player's own phone in a studio booth in front of a camera in 3D: drag to turn it, scroll to zoom, and it wears whatever the customizer beside it has picked. With no target resource (ox_target, qb-target, qtarget) the store opens with E.
 - **A case is an item:** buying one puts a `phone_case` item in the player's pockets with the design stored on it. It can be given, traded, sold or handed out by other scripts like anything else.
