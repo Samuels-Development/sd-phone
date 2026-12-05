@@ -89,20 +89,36 @@ local function capGb()
     return math.floor(capBytes / GB)
 end
 
----Turns Cloudflare's answer into a byte count. A rejected token or a wrong account ID comes back as
+---@param decoded any a decoded Cloudflare response
+---@return string|nil the first error message in it
+local function firstError(decoded)
+    local errors = type(decoded) == 'table' and decoded.errors
+    local first = type(errors) == 'table' and errors[1]
+    return type(first) == 'table' and first.message and tostring(first.message) or nil
+end
+
+---Turns Cloudflare's answer into a byte count. A token that is not a valid token fails with HTTP
+---400/401 and a message saying so. A valid token without access to the account comes back as
 ---HTTP 200 with `errors` and no data, so that is an error here, never 0 bytes. An account that has
 ---not used TURN yet answers with no groups, which is 0 bytes.
 ---@param status integer HTTP status
 ---@param body string|table|nil raw response
 ---@return number|nil bytes, string|nil err
 local function parseUsage(status, body)
-    if status ~= 200 or not body then return nil, ('HTTP %s'):format(tostring(status)) end
+    local decoded
+    if body then
+        local ok, value = pcall(json.decode, body)
+        if ok then decoded = value end
+    end
 
-    local ok, decoded = pcall(json.decode, body)
-    if not ok or type(decoded) ~= 'table' then return nil, 'unreadable response' end
+    if status ~= 200 then
+        local message = firstError(decoded)
+        return nil, message and ('HTTP %s: %s'):format(tostring(status), message) or ('HTTP %s'):format(tostring(status))
+    end
+    if type(decoded) ~= 'table' then return nil, 'unreadable response' end
 
     if type(decoded.errors) == 'table' and decoded.errors[1] then
-        return nil, tostring(decoded.errors[1].message or 'GraphQL error')
+        return nil, firstError(decoded) or 'GraphQL error'
     end
 
     local accounts = type(decoded.data) == 'table' and type(decoded.data.viewer) == 'table'
