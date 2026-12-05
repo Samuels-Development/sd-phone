@@ -11,6 +11,8 @@ local TURN = (config.Voice or {}).Turn or {}
 ---Turn.MonthlyCapGB or cannot be read, tells ice.lua to stop handing out Cloudflare credentials and
 ---to revoke the ones already out, which stops billing at once. A rolling 31 days rather than the
 ---calendar month keeps every billing period under the cap whatever day the owner's bill starts on.
+---The cap is on by default and fails closed: without the analytics convars it cannot see usage, so
+---nothing is relayed through Cloudflare until they are set or Turn.MonthlyCapGB is 0.
 local turncap = {}
 
 ---@type integer Bytes in a GB as Cloudflare bills it (decimal).
@@ -155,6 +157,10 @@ local function fetchUsage()
     return parseUsage(res.status, res.body)
 end
 
+---@type table<string, true> States in which Cloudflare credentials may be handed out: a fresh
+---reading under the cap, or the owner turned the cap off. Everything else fails closed.
+local RELAYING <const> = { ok = true, off = true }
+
 ---@return string state 'off' | 'unconfigured' | 'ok' | 'capped' | 'unknown'
 local function stateNow()
     if capBytes <= 0 then return 'off' end
@@ -180,9 +186,12 @@ local function announce(state)
     end
 
     if state == announced then return end
+    local previous = announced
     announced = state
 
-    if state == 'ok' then
+    if state == 'unconfigured' then
+        if previous then print(turncap.bootWarning(true)) end
+    elseif state == 'ok' then
         local text = everRead and 'TURN relaying resumed: %s GB of %d GB used in the last 31 days.'
             or 'TURN cap on: %s GB of %d GB used in the last 31 days.'
         print(('^2[sd-phone]^0 ' .. text):format(gb(usedBytes), capGb()))
@@ -201,7 +210,7 @@ end
 ---onBlocked handlers so issued credentials are revoked.
 local function evaluate()
     local state = stateNow()
-    local allowed = state ~= 'unknown' and state ~= 'capped'
+    local allowed = RELAYING[state] == true
 
     announce(state)
 
@@ -219,12 +228,11 @@ function turncap.configured()
     return account ~= '' and token ~= ''
 end
 
----True when Cloudflare relay credentials may be handed out now. Without a configured cap that is
----always, exactly as before the cap existed; with one, only on a fresh reading under the cap.
+---True when Cloudflare relay credentials may be handed out now: on a fresh reading under the cap,
+---or always when Turn.MonthlyCapGB is 0. Without the analytics convars, never.
 ---@return boolean
 function turncap.allowed()
-    local state = stateNow()
-    return state ~= 'unknown' and state ~= 'capped'
+    return RELAYING[stateNow()] == true
 end
 
 ---@return { state: string, usedBytes: number|nil, capBytes: number, readAt: integer|nil, reason: string|nil }
@@ -238,16 +246,16 @@ function turncap.onBlocked(fn)
     blockedHandlers[#blockedHandlers + 1] = fn
 end
 
----Reads usage once (blocking the calling thread) and acts on the result. Does nothing while the
----cap is off or unconfigured.
+---Reads usage once (blocking the calling thread) when the cap is configured, then acts on the
+---state, so analytics convars cleared at runtime stop relaying at the next check.
 function turncap.check()
-    if not turncap.configured() then return end
-
-    local bytes, err = fetchUsage()
-    if bytes then
-        usedBytes, readAt, failure = bytes, os.time(), nil
-    else
-        failure = err
+    if turncap.configured() then
+        local bytes, err = fetchUsage()
+        if bytes then
+            usedBytes, readAt, failure = bytes, os.time(), nil
+        else
+            failure = err
+        end
     end
 
     evaluate()
@@ -264,18 +272,19 @@ function turncap.start()
     end)
 end
 
----The boot warning for a server relaying through Cloudflare with no way to cap it, or nil.
+---The boot warning for a server with Cloudflare TURN keys whose relay stays off because the cap
+---cannot read usage, or nil.
 ---@param cloudflareOn boolean whether Cloudflare TURN provisioning is configured
 ---@return string|nil
 function turncap.bootWarning(cloudflareOn)
     if not cloudflareOn or capBytes <= 0 or turncap.configured() then return nil end
-    return '^3[sd-phone]^0 TURN cap not active: set sd_cf_account_id + sd_cf_analytics_token (Account Analytics: Read) so relaying stops before Cloudflare\'s free 1,000 GB, or set Turn.MonthlyCapGB = 0 to hide this.'
+    return '^1[sd-phone]^0 Cloudflare TURN relaying is off: the usage cap that keeps it inside Cloudflare\'s free 1,000 GB needs sd_cf_account_id + sd_cf_analytics_token (Account Analytics: Read). Set them (see the docs), or set Turn.MonthlyCapGB = 0 in configs/voice.lua to relay without a cap.'
 end
 
 ---@return string one line describing the cap right now
 local function statusLine()
     local s = turncap.status()
-    if s.state == 'off' then return '^3[sd-phone]^0 TURN cap: off (Turn.MonthlyCapGB = 0).' end
+    if s.state == 'off' then return '^3[sd-phone]^0 TURN cap: off (Turn.MonthlyCapGB = 0), Cloudflare relaying is not capped.' end
     if s.state == 'unconfigured' then return turncap.bootWarning(true) end
 
     local used = s.usedBytes and gb(s.usedBytes) or '?'

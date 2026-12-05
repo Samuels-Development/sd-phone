@@ -63,8 +63,9 @@ return {
     -- Reading usage needs a Cloudflare API token with "Account Analytics: Read" and your account ID:
     --     set sd_cf_account_id       "your-cloudflare-account-id"
     --     set sd_cf_analytics_token  "your-account-analytics-read-token"
-    -- Without them the cap is not active and the server warns at boot. Check it any time with
-    -- `sdphone:turn` in the server console.
+    -- The cap is on by default: without those two, Cloudflare relaying stays off (players connect
+    -- directly only) and the server says so at boot. MonthlyCapGB = 0 relays without a cap, at
+    -- your own risk of a bill. Check it any time with `sdphone:turn` in the server console.
     Turn = {
         Provider     = 'cloudflare',   -- 'cloudflare' | 'none'
         TtlSeconds   = 86400,          -- lifetime of provisioned TURN credentials
