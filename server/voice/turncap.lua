@@ -1,0 +1,253 @@
+---@type table sd-phone config root (configs/config.lua).
+local config = require 'configs.config'
+
+---@type table TURN provisioning config (configs/voice.lua Turn): Provider, TtlSeconds, MonthlyCapGB.
+local TURN = (config.Voice or {}).Turn or {}
+
+---@type table Cloudflare TURN usage cap; the table returned at end of file.
+---
+---Cloudflare bills TURN egress past 1,000 GB a month and has no hard cap of its own. This reads the
+---account's TURN egress for the last 31 days from Cloudflare's GraphQL analytics and, once it reaches
+---Turn.MonthlyCapGB or cannot be read, tells ice.lua to stop handing out Cloudflare credentials and
+---to revoke the ones already out, which stops billing at once. A rolling 31 days rather than the
+---calendar month keeps every billing period under the cap whatever day the owner's bill starts on.
+local turncap = {}
+
+---@type integer Bytes in a GB as Cloudflare bills it (decimal).
+local GB <const> = 1000000000
+---@type integer Seconds of usage counted: the longest billing month.
+local WINDOW_S <const> = 31 * 86400
+---@type integer Milliseconds between usage checks. The default cap's 10 GB of headroom is far more
+---than five minutes of relayed calls can use.
+local POLL_MS <const> = 300000
+---@type integer Seconds a good reading stays trusted while later checks fail.
+local STALE_S <const> = 1800
+---@type number Share of the cap that earns a console warning.
+local WARN_AT <const> = 0.8
+---@type number Cap used when an older configs/voice.lua has no MonthlyCapGB.
+local DEFAULT_CAP_GB <const> = 990
+---@type string Cloudflare's GraphQL analytics endpoint.
+local ENDPOINT <const> = 'https://api.cloudflare.com/client/v4/graphql'
+---@type string Account-wide TURN egress between two instants. Every TURN key on the account counts,
+---because the free allowance belongs to the account, not to a key.
+local QUERY <const> = [[
+query ($account: string!, $from: Time!, $to: Time!) {
+  viewer {
+    accounts(filter: { accountTag: $account }) {
+      callsTurnUsageAdaptiveGroups(limit: 1, filter: { datetime_geq: $from, datetime_leq: $to }) {
+        sum { egressBytes }
+      }
+    }
+  }
+}]]
+
+---@type number Cap in bytes; 0 means off.
+local capBytes = math.max(0, tonumber(TURN.MonthlyCapGB) or DEFAULT_CAP_GB) * GB
+
+---@type number|nil Bytes used in the window at the last good reading.
+local usedBytes
+---@type integer|nil os.time() of the last good reading.
+local readAt
+---@type string|nil Why the last check failed; cleared by the next good one.
+local failure
+---@type string|nil State the console was last told about, so each change prints once.
+local announced
+---@type boolean Whether a good reading has ever been printed, to tell "on" from "resumed".
+local everRead = false
+---@type boolean Whether the 80% warning has printed since usage was last under it.
+local warned = false
+---@type boolean Whether relaying was allowed at the last evaluation.
+local wasAllowed = true
+---@type fun()[] Called each time relaying goes from allowed to blocked.
+local blockedHandlers = {}
+
+---@param s string
+---@return string
+local function trim(s)
+    return (s:gsub('^%s+', ''):gsub('%s+$', ''))
+end
+
+---@return string accountId, string token the analytics convars, trimmed
+local function analyticsConvars()
+    return trim(GetConvar('sd_cf_account_id', '')), trim(GetConvar('sd_cf_analytics_token', ''))
+end
+
+---@param t integer unix seconds
+---@return string ISO-8601 UTC timestamp, the form Cloudflare's Time filters take
+local function isoUtc(t)
+    return os.date('!%Y-%m-%dT%H:%M:%SZ', t)
+end
+
+---@param bytes number
+---@return string bytes in GB with one decimal
+local function gb(bytes)
+    return ('%.1f'):format(bytes / GB)
+end
+
+---@return integer the cap in whole GB, for messages
+local function capGb()
+    return math.floor(capBytes / GB)
+end
+
+---Turns Cloudflare's answer into a byte count. A rejected token or a wrong account ID comes back as
+---HTTP 200 with `errors` and no data, so that is an error here, never 0 bytes. An account that has
+---not used TURN yet answers with no groups, which is 0 bytes.
+---@param status integer HTTP status
+---@param body string|table|nil raw response
+---@return number|nil bytes, string|nil err
+local function parseUsage(status, body)
+    if status ~= 200 or not body then return nil, ('HTTP %s'):format(tostring(status)) end
+
+    local ok, decoded = pcall(json.decode, body)
+    if not ok or type(decoded) ~= 'table' then return nil, 'unreadable response' end
+
+    if type(decoded.errors) == 'table' and decoded.errors[1] then
+        return nil, tostring(decoded.errors[1].message or 'GraphQL error')
+    end
+
+    local accounts = type(decoded.data) == 'table' and type(decoded.data.viewer) == 'table'
+        and decoded.data.viewer.accounts
+    if type(accounts) ~= 'table' or type(accounts[1]) ~= 'table' then
+        return nil, 'account not found, or the token cannot read it'
+    end
+
+    local total = 0
+    for _, group in ipairs(accounts[1].callsTurnUsageAdaptiveGroups or {}) do
+        total = total + (tonumber(type(group.sum) == 'table' and group.sum.egressBytes) or 0)
+    end
+    return total
+end
+
+---Reads the account's TURN egress for the last 31 days.
+---@return number|nil bytes, string|nil err
+local function fetchUsage()
+    local account, token = analyticsConvars()
+    local now = os.time()
+    local p = promise.new()
+
+    PerformHttpRequest(ENDPOINT, function(status, body)
+        p:resolve({ status = status, body = body })
+    end, 'POST', json.encode({
+        query = QUERY,
+        variables = { account = account, from = isoUtc(now - WINDOW_S), to = isoUtc(now) },
+    }), {
+        ['Authorization'] = 'Bearer ' .. token,
+        ['Content-Type'] = 'application/json',
+    })
+
+    local res = Citizen.Await(p)
+    return parseUsage(res.status, res.body)
+end
+
+---@return string state 'off' | 'unconfigured' | 'ok' | 'capped' | 'unknown'
+local function stateNow()
+    if capBytes <= 0 then return 'off' end
+    if not turncap.configured() then return 'unconfigured' end
+    if not readAt or os.time() - readAt > STALE_S then return 'unknown' end
+    if usedBytes >= capBytes then return 'capped' end
+    return 'ok'
+end
+
+---Prints a state change once, and the 80% warning once per crossing.
+---@param state string
+local function announce(state)
+    if state == 'ok' then
+        if usedBytes >= capBytes * WARN_AT then
+            if not warned then
+                print(('^3[sd-phone]^0 TURN usage is at %d%% of the cap: %s GB of %d GB in the last 31 days.')
+                    :format(math.floor(usedBytes / capBytes * 100), gb(usedBytes), capGb()))
+            end
+            warned = true
+        else
+            warned = false
+        end
+    end
+
+    if state == announced then return end
+    announced = state
+
+    if state == 'ok' then
+        local text = everRead and 'TURN relaying resumed: %s GB of %d GB used in the last 31 days.'
+            or 'TURN cap on: %s GB of %d GB used in the last 31 days.'
+        print(('^2[sd-phone]^0 ' .. text):format(gb(usedBytes), capGb()))
+        everRead = true
+    elseif state == 'capped' then
+        print(('^1[sd-phone]^0 TURN cap reached: %s GB of %d GB in the last 31 days. Cloudflare relaying is paused and resumes by itself as older usage leaves the window.')
+            :format(gb(usedBytes), capGb()))
+        everRead = true
+    elseif state == 'unknown' then
+        print(('^1[sd-phone]^0 TURN usage could not be read (%s). Cloudflare relaying is paused until it can be; check sd_cf_account_id and sd_cf_analytics_token.')
+            :format(failure or 'no reading yet'))
+    end
+end
+
+---Acts on the current state: prints what changed and, when relaying has just stopped, runs the
+---onBlocked handlers so issued credentials are revoked.
+local function evaluate()
+    local state = stateNow()
+    local allowed = state ~= 'unknown' and state ~= 'capped'
+
+    announce(state)
+
+    if wasAllowed and not allowed then
+        for _, fn in ipairs(blockedHandlers) do pcall(fn) end
+    end
+    wasAllowed = allowed
+end
+
+---True when the cap is switched on and both analytics convars are set.
+---@return boolean
+function turncap.configured()
+    if capBytes <= 0 then return false end
+    local account, token = analyticsConvars()
+    return account ~= '' and token ~= ''
+end
+
+---True when Cloudflare relay credentials may be handed out now. Without a configured cap that is
+---always, exactly as before the cap existed; with one, only on a fresh reading under the cap.
+---@return boolean
+function turncap.allowed()
+    local state = stateNow()
+    return state ~= 'unknown' and state ~= 'capped'
+end
+
+---@return { state: string, usedBytes: number|nil, capBytes: number, readAt: integer|nil, reason: string|nil }
+function turncap.status()
+    return { state = stateNow(), usedBytes = usedBytes, capBytes = capBytes, readAt = readAt, reason = failure }
+end
+
+---Registers a function to run each time relaying goes from allowed to blocked.
+---@param fn fun()
+function turncap.onBlocked(fn)
+    blockedHandlers[#blockedHandlers + 1] = fn
+end
+
+---Reads usage once (blocking the calling thread) and acts on the result. Does nothing while the
+---cap is off or unconfigured.
+function turncap.check()
+    if not turncap.configured() then return end
+
+    local bytes, err = fetchUsage()
+    if bytes then
+        usedBytes, readAt, failure = bytes, os.time(), nil
+    else
+        failure = err
+    end
+
+    evaluate()
+end
+
+---Checks usage now and every five minutes after. The loop runs even while unconfigured, so
+---convars set from the console later take effect without a restart.
+function turncap.start()
+    CreateThread(function()
+        while true do
+            turncap.check()
+            Wait(POLL_MS)
+        end
+    end)
+end
+
+if CreateThread then turncap.start() end
+
+return turncap

@@ -6,6 +6,8 @@ local player = require 'bridge.server.player'
 local util   = require 'server.util'
 ---@type table Node crypto helper (server.crypto): HMAC for coturn's time-limited credentials.
 local crypto = require 'server.crypto'
+---@type table Cloudflare TURN usage cap (server.voice.turncap): whether relaying is allowed right now.
+local turncap = require 'server.voice.turncap'
 
 ---@type table Voice config (configs/voice.lua): STUN list + TURN provisioning.
 local CFG  = config.Voice or {}
@@ -175,9 +177,9 @@ local function appendCloudflare(src, servers)
                 issued[src] = { entries = {}, refreshAt = mintedAt + ICE_FAILURE_TTL, usernames = previous }
             end
 
-            -- The player left while Cloudflare answered: the cleanup already ran against an older
-            -- entry, so what was just minted would otherwise outlive them.
-            if not GetPlayerName(src) then
+            -- The player left, or the usage cap tripped, while Cloudflare answered: the cleanup
+            -- already ran against an older entry, so what was just minted would otherwise outlive it.
+            if not GetPlayerName(src) or not turncap.allowed() then
                 local gone = issued[src]
                 issued[src] = nil
                 if gone then revokeCloudflare(gone.usernames) end
@@ -193,8 +195,8 @@ local function appendCloudflare(src, servers)
 end
 
 ---ICE servers for one player's WebRTC features (video calls, the nearby-voice mesh): STUN always,
----and their own Cloudflare TURN credential when provisioning is configured and they have a
----character loaded. Nobody else's credential is ever returned.
+---and their own Cloudflare TURN credential when provisioning is configured, they have a character
+---loaded, and the usage cap allows relaying. Nobody else's credential is ever returned.
 ---@param src number|nil the player the list is for; without one only STUN is returned
 ---@return table servers iceServers array for RTCPeerConnection
 function ice.servers(src)
@@ -202,8 +204,18 @@ function ice.servers(src)
     src = tonumber(src)
     if not src or not ice.cloudflareConfigured() then return servers end
     if not player.getRealIdentifier(src) then return servers end
+    if not turncap.allowed() then return servers end
     appendCloudflare(src, servers)
     return servers
+end
+
+---Revokes every Cloudflare credential handed out and forgets them, so the next request mints a
+---fresh one. Runs when the usage cap stops relaying: an expired or revoked credential stops
+---Cloudflare billing at once, so calls already on the relay stop costing anything too.
+function ice.revokeAll()
+    local all = issued
+    issued = {}
+    for _, entry in pairs(all) do revokeCloudflare(entry.usernames) end
 end
 
 ---The self-hosted relay (sd_phone_turn_url) as one RTCIceServer entry, or nil when none is set.
@@ -253,5 +265,7 @@ util.onCleanup(function(src)
     issued[src] = nil
     if gone then revokeCloudflare(gone.usernames) end
 end)
+
+turncap.onBlocked(ice.revokeAll)
 
 return ice
