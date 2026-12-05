@@ -55,9 +55,20 @@ return {
     --     set sd_cf_turn_api_token  "your-cloudflare-turn-api-token"
     -- Create them at Cloudflare dash -> Realtime -> TURN. The free monthly allowance on your own
     -- Cloudflare account covers a normal server, and only relayed calls count against it.
+    --
+    -- Cloudflare gives 1,000 GB of TURN a month free and has no hard cap of its own, so the phone
+    -- enforces one: every 5 minutes it reads the account's TURN usage for the last 31 days and,
+    -- at MonthlyCapGB, stops relaying and revokes the logins already out (that stops billing at
+    -- once). Players then connect directly only, until older usage leaves the 31-day window.
+    -- Reading usage needs a Cloudflare API token with "Account Analytics: Read" and your account ID:
+    --     set sd_cf_account_id       "your-cloudflare-account-id"
+    --     set sd_cf_analytics_token  "your-account-analytics-read-token"
+    -- Without them the cap is not active and the server warns at boot. Check it any time with
+    -- `sdphone:turn` in the server console.
     Turn = {
-        Provider   = 'cloudflare',   -- 'cloudflare' | 'none'
-        TtlSeconds = 86400,          -- lifetime of provisioned TURN credentials
+        Provider     = 'cloudflare',   -- 'cloudflare' | 'none'
+        TtlSeconds   = 86400,          -- lifetime of provisioned TURN credentials
+        MonthlyCapGB = 990,            -- stop relaying at this many GB in 31 days; 0 = no cap
     },
 
     -- Always-available public STUN (free). TURN is layered on top when configured.

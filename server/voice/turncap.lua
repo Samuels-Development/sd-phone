@@ -248,6 +248,35 @@ function turncap.start()
     end)
 end
 
+---The boot warning for a server relaying through Cloudflare with no way to cap it, or nil.
+---@param cloudflareOn boolean whether Cloudflare TURN provisioning is configured
+---@return string|nil
+function turncap.bootWarning(cloudflareOn)
+    if not cloudflareOn or capBytes <= 0 or turncap.configured() then return nil end
+    return '^3[sd-phone]^0 TURN cap not active: set sd_cf_account_id + sd_cf_analytics_token (Account Analytics: Read) so relaying stops before Cloudflare\'s free 1,000 GB, or set Turn.MonthlyCapGB = 0 to hide this.'
+end
+
+---@return string one line describing the cap right now
+local function statusLine()
+    local s = turncap.status()
+    if s.state == 'off' then return '^3[sd-phone]^0 TURN cap: off (Turn.MonthlyCapGB = 0).' end
+    if s.state == 'unconfigured' then return turncap.bootWarning(true) end
+
+    local used = s.usedBytes and gb(s.usedBytes) or '?'
+    local why = s.reason and (' Last error: %s.'):format(s.reason) or ''
+    return ('^2[sd-phone]^0 TURN cap: %s, %s GB of %d GB used in the last 31 days.%s'):format(s.state, used, capGb(), why)
+end
+
 if CreateThread then turncap.start() end
+
+if RegisterCommand then
+    RegisterCommand('sdphone:turn', function(source)
+        if source ~= 0 then return end
+        CreateThread(function()
+            turncap.check()
+            print(statusLine())
+        end)
+    end, true)
+end
 
 return turncap

@@ -11,6 +11,8 @@ local boot    = require 'server.boot'
 local config  = require 'configs.config'
 ---@type table Shared ICE provisioning (server.voice.ice): whether any TURN relay is configured.
 local ice     = require 'server.voice.ice'
+---@type table Cloudflare TURN usage cap (server.voice.turncap): its boot warning.
+local turncap = require 'server.voice.turncap'
 
 -- TURN is optional: video calls connect directly over STUN whenever both players' networks allow it.
 -- The relay only carries the pairs that cannot (carrier-grade NAT, hotspots, strict networks), and
@@ -27,6 +29,11 @@ end
 if ice.fixedRelayShared() then
     boot.warn('^3[sd-phone]^0 sd_phone_turn_username/credential is one TURN login shared by every player and can be copied out of the game. Use sd_phone_turn_secret (coturn static-auth-secret) instead.')
 end
+
+-- Cloudflare has no hard cap of its own, so a relay with nothing reading its usage can bill past
+-- the free allowance.
+local capWarning = turncap.bootWarning(ice.cloudflareConfigured())
+if capWarning then boot.warn(capWarning) end
 
 -- Authoritative call callbacks: thin delegates into server.calls.actions.
 lib.callback.register('sd-phone:server:call:dial', function(src, payload) return actions.dial(src, payload) end)
