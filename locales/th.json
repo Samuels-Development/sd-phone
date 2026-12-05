@@ -1227,7 +1227,9 @@
     "welcomeBack": "ยินดีต้อนรับกลับ",
     "wiFiUnavailable": "ไม่มี Wi-Fi ให้ใช้งาน",
     "wouldLikeToShare": "{name} ต้องการแชร์ {kind}",
-    "yes": "ใช่"
+    "yes": "ใช่",
+    "plusMore": "+{n}",
+    "wantsToShareTitle": "{name} ต้องการแชร์ {title}"
   },
   "compass": {
     "dirE": "E",

@@ -1227,7 +1227,9 @@
     "welcomeBack": "Velkommen tilbage",
     "wiFiUnavailable": "Wi-Fi er ikke tilgængeligt",
     "wouldLikeToShare": "{name} vil gerne dele {kind}",
-    "yes": "Ja"
+    "yes": "Ja",
+    "plusMore": "+{n}",
+    "wantsToShareTitle": "{name} vil gerne dele {title}"
   },
   "compass": {
     "dirE": "E",

@@ -1227,7 +1227,9 @@
     "welcomeBack": "tekrar hoşgeldiniz",
     "wiFiUnavailable": "Wi-Fi kullanılamıyor",
     "wouldLikeToShare": "{name}, {kind} paylaşmak istiyor",
-    "yes": "Evet"
+    "yes": "Evet",
+    "plusMore": "+{n}",
+    "wantsToShareTitle": "{name}, {title} paylaşmak istiyor"
   },
   "compass": {
     "dirE": "E",

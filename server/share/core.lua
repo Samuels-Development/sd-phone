@@ -214,6 +214,8 @@ end
 
 ---Recipient's accept/decline; only the request's addressed target may answer. The request is
 ---consumed either way, on accept the per-kind handler delivers, and the sender is notified.
+---A handler that errors (a failed database write, say) counts as could-not-save: both players get
+---the usual notices and an export's caller hears 'failed', instead of the error ending the respond.
 ---@param src number responder server id
 ---@param id any client-supplied request id
 ---@param accept boolean whether the share was accepted
@@ -241,7 +243,14 @@ function core.respond(src, id, accept)
 
     local handler = handlers[req.kind]
     local delivered, reason
-    if handler then delivered, reason = handler(src, req.payload) end
+    if handler then
+        local ok, d, r = pcall(handler, src, req.payload)
+        if ok then
+            delivered, reason = d, r
+        else
+            print(('^1[sd-phone:share]^0 the %s share handler failed: %s'):format(tostring(req.kind), tostring(d)))
+        end
+    end
 
     if delivered == true then
         settle(req, 'accepted')

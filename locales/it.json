@@ -1227,7 +1227,9 @@
     "serverError": "Qualcosa è andato storto",
     "badRequest": "Non è disponibile su questo server",
     "wantsYouToFollow": "{name} vuole che tu lo segua su Photogram",
-    "wantsYouToFollowHandle": "{name} vuole che tu segua @{handle} su Photogram"
+    "wantsYouToFollowHandle": "{name} vuole che tu segua @{handle} su Photogram",
+    "plusMore": "+{n}",
+    "wantsToShareTitle": "{name} vuole condividere {title}"
   },
   "compass": {
     "dirE": "E",

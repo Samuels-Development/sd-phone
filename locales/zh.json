@@ -1227,7 +1227,9 @@
     "welcomeBack": "欢迎回来",
     "wiFiUnavailable": "Wi-Fi不可用",
     "wouldLikeToShare": "{name}想要分享{kind}",
-    "yes": "是"
+    "yes": "是",
+    "plusMore": "+{n}",
+    "wantsToShareTitle": "{name}想要分享{title}"
   },
   "compass": {
     "dirE": "东",

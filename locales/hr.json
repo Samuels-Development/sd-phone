@@ -1227,7 +1227,9 @@
     "welcomeBack": "Dobrodošli natrag",
     "wiFiUnavailable": "Wi-Fi nije dostupan",
     "wouldLikeToShare": "{name} želi podijeliti {kind}",
-    "yes": "Da"
+    "yes": "Da",
+    "plusMore": "+{n}",
+    "wantsToShareTitle": "{name} želi podijeliti {title}"
   },
   "compass": {
     "dirE": "E",

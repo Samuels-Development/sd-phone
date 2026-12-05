@@ -1228,7 +1228,9 @@
     "wiFiUnavailable": "Wi-Fi недоступен",
     "wouldLikeToShare": "{name} хочет отправить вам объект: {kind}",
     "yes": "Да",
-    "pluralSuffix": ""
+    "pluralSuffix": "",
+    "plusMore": "+{n}",
+    "wantsToShareTitle": "{name} хочет поделиться: {title}"
   },
   "compass": {
     "dirE": "В",

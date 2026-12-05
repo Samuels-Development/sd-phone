@@ -1227,7 +1227,9 @@
     "serverError": "Etwas ist schiefgelaufen",
     "badRequest": "Das ist auf diesem Server nicht verfügbar",
     "wantsYouToFollow": "{name} möchte, dass du ihm auf Photogram folgst",
-    "wantsYouToFollowHandle": "{name} möchte, dass du @{handle} auf Photogram folgst"
+    "wantsYouToFollowHandle": "{name} möchte, dass du @{handle} auf Photogram folgst",
+    "plusMore": "+{n}",
+    "wantsToShareTitle": "{name} möchte {title} teilen"
   },
   "compass": {
     "dirE": "O",

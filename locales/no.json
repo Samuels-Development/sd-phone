@@ -1227,7 +1227,9 @@
     "welcomeBack": "Velkommen tilbake",
     "wiFiUnavailable": "Wi-Fi er utilgjengelig",
     "wouldLikeToShare": "{name} ønsker å dele {kind}",
-    "yes": "Ja"
+    "yes": "Ja",
+    "plusMore": "+{n}",
+    "wantsToShareTitle": "{name} ønsker å dele {title}"
   },
   "compass": {
     "dirE": "Ø",
