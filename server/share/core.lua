@@ -25,8 +25,11 @@ function core.setOpen(src, open)
 end
 
 -- AirShare request handshake: delivery runs only after the recipient accepts; requests expire after 60s.
----@type table<string, table> Pending requests: [id] = { kind, fromSrc, target, payload, expires }.
+---@type table<string, table> Pending requests: [id] = { kind, fromSrc, target, payload, expires,
+---label?, onSettled? }.
 local requests  = {}
+---@type integer Seconds a request waits for its answer.
+local REQUEST_TTL = 60
 ---@type table<string, fun(targetSrc: number, payload: table): boolean> Delivery handler per kind.
 local handlers  = {}
 ---@type integer Next request id ordinal.
@@ -49,10 +52,13 @@ local MAX_PAYLOAD_BYTES = 4 * 1024 * 1024
 function core.registerHandler(kind, fn) handlers[kind] = fn end
 
 ---Human noun for a share kind, used in the sender-facing accept/decline notifications. Falls
----back to 'contact' for the contact kind and anything unrecognised.
+---back to 'contact' for the contact kind and anything unrecognised. A request opened by another
+---resource names its own (`label`: 'floor plan', '3 photos'), already bounded by the export.
 ---@param kind string share kind
+---@param label? string the request's own noun, when it carries one
 ---@return string label
-local function kindLabel(kind)
+local function kindLabel(kind, label)
+    if type(label) == 'string' and label ~= '' then return label end
     if kind == 'voice' then return 'voice memo' end
     if kind == 'note'  then return 'note' end
     if kind == 'pin'   then return 'map pin' end
@@ -102,6 +108,20 @@ local function nameFor(viewerSrc, subjectSrc, viewerContacts)
     return player.getName(subjectSrc)
 end
 
+---Tells whoever opened a request through an export how it ended, exactly once: 'accepted',
+---'declined', 'failed' (accepted but not saved), 'expired' or 'cancelled' (a player left). The
+---callback is another resource's function reference, so a stopped caller can only cost a console
+---line here, never the respond path that settled it.
+---@param req table the pending request
+---@param outcome string how it ended
+local function settle(req, outcome)
+    local fn = req.onSettled
+    if not fn then return end
+    req.onSettled = nil
+    local ok, err = pcall(fn, outcome)
+    if not ok then print(('^3[sd-phone:share]^0 a share result callback failed: %s'):format(tostring(err))) end
+end
+
 ---Drops every expired pending request, tallying what survives for the pair about to be checked
 ---in the same walk so the caps never cost a second pass over the table.
 ---@param fromSrc number sender server id to count open requests for
@@ -114,6 +134,7 @@ local function pruneExpired(fromSrc, target)
     for id, req in pairs(requests) do
         if now > req.expires then
             requests[id] = nil
+            settle(req, 'expired')
         else
             if req.fromSrc == fromSrc then sent = sent + 1 end
             if req.target == target then inbound = inbound + 1 end
@@ -128,16 +149,25 @@ end
 ---@param target any client-supplied recipient server id
 ---@param kind string share kind
 ---@param payload table kind-specific share data, handed to the handler on accept
----@param opts? { pocketed?: boolean, detail?: string } pocketed: the target's phone may be put away;
----detail: a short line the recipient's prompt shows alongside the kind (e.g. a handle)
+---@param opts? { pocketed?: boolean, detail?: string, allowSelf?: boolean, label?: string, fromName?: string, title?: string, app?: string, preview?: string, count?: integer, onSettled?: fun(outcome: string) }
+---pocketed: the target's phone may be put away; detail: a short line the recipient's prompt shows
+---alongside the kind (e.g. a handle). The rest only come from server code (server/share/image.lua's
+---export validates them first): allowSelf lets a player share to themself (a one-player test of
+---another resource's share); label names the kind in the sender's notices; fromName, title, app,
+---preview and count are shown on the recipient's prompt; onSettled hears how it ended (settle).
+---A request with onSettled expires on its own timer: nothing else looks at an unanswered request
+---until the next share, so its caller would otherwise wait for the next prune.
 ---@return boolean ok
 ---@return table? refusal keyed refusal envelope when ok is false
+---@return string? id the request's id when ok
 function core.request(src, target, kind, payload, opts)
     target = tonumber(target)
     if not target then return false, util.fail('share.invalidRecipient', 'Invalid recipient') end
     -- Sharing to yourself needs no second player, so it is the one path with no proximity cost
-    -- at all; the picker never offers it either.
-    if target == src then return false, util.fail('share.invalidRecipient', 'Invalid recipient') end
+    -- at all; the picker never offers it either. Only a server export may ask for it.
+    if target == src and not (opts and opts.allowSelf == true) then
+        return false, util.fail('share.invalidRecipient', 'Invalid recipient')
+    end
     if not handlers[kind] then return false, util.fail('share.unknownShareType', 'Unknown share type') end
     if not core.canShareTo(src, target, opts and opts.pocketed == true) then
         return false, util.fail('share.recipientNoLongerNearby', 'Recipient is no longer nearby')
@@ -159,13 +189,27 @@ function core.request(src, target, kind, payload, opts)
 
     local id = ('as%d'):format(nextReqId)
     nextReqId = nextReqId + 1
-    requests[id] = { kind = kind, fromSrc = src, target = target, payload = payload, expires = os.time() + 60 }
+    local req = {
+        kind = kind, fromSrc = src, target = target, payload = payload, expires = os.time() + REQUEST_TTL,
+        label = opts and opts.label or nil, onSettled = opts and opts.onSettled or nil,
+    }
+    requests[id] = req
+
+    if req.onSettled then
+        SetTimeout((REQUEST_TTL + 1) * 1000, function()
+            if requests[id] ~= req then return end
+            requests[id] = nil
+            settle(req, 'expired')
+        end)
+    end
 
     TriggerClientEvent('sd-phone:client:airshare:request', target, {
-        id = id, kind = kind, fromName = nameFor(target, src),
+        id = id, kind = kind, fromName = opts and opts.fromName or nameFor(target, src),
         detail = opts and type(opts.detail) == 'string' and opts.detail:sub(1, 64) or nil,
+        title = opts and opts.title or nil, app = opts and opts.app or nil,
+        preview = opts and opts.preview or nil, count = opts and opts.count or nil,
     })
-    return true
+    return true, nil, id
 end
 
 ---Recipient's accept/decline; only the request's addressed target may answer. The request is
@@ -178,11 +222,15 @@ function core.respond(src, id, accept)
     local req = requests[id]
     if not req or req.target ~= src then return { success = false } end
     requests[id] = nil
-    if os.time() > req.expires then return { success = false, messageKey = 'share.requestExpired', message = 'Request expired' } end
+    if os.time() > req.expires then
+        settle(req, 'expired')
+        return { success = false, messageKey = 'share.requestExpired', message = 'Request expired' }
+    end
 
-    local who, what = nameFor(req.fromSrc, src), kindLabel(req.kind)
+    local who, what = nameFor(req.fromSrc, src), kindLabel(req.kind, req.label)
 
     if not accept then
+        settle(req, 'declined')
         TriggerClientEvent('sd-phone:client:notify', req.fromSrc, {
             app = 'phone', title = 'AirShare',
             bodyKey = 'share.declinedYourShare', body = ('%s declined your %s.'):format(who, what),
@@ -196,6 +244,7 @@ function core.respond(src, id, accept)
     if handler then delivered, reason = handler(src, req.payload) end
 
     if delivered == true then
+        settle(req, 'accepted')
         TriggerClientEvent('sd-phone:client:notify', req.fromSrc, {
             app = 'phone', title = 'AirShare',
             bodyKey = 'share.acceptedYourShare', body = ('%s accepted your %s.'):format(who, what),
@@ -208,6 +257,7 @@ function core.respond(src, id, accept)
     -- just watch the prompt disappear: the recipient's client fires the respond callback and
     -- drops the card without reading the result, and the sender was only ever told on success.
     -- The recipient gets the handler's specific reason; the sender only needs to know it missed.
+    settle(req, 'failed')
     local recipientNotice = {
         app = 'phone', title = 'AirShare',
         bodyKey = 'share.couldNotSaveSharedItem', body = ('That %s could not be saved.'):format(what),
@@ -232,8 +282,18 @@ end
 function core.clear(src)
     openPhones[src] = nil
     for id, req in pairs(requests) do
-        if req.fromSrc == src or req.target == src then requests[id] = nil end
+        if req.fromSrc == src or req.target == src then
+            requests[id] = nil
+            settle(req, 'cancelled')
+        end
     end
+end
+
+---Whether a player's phone is out right now, as their own client last reported it. Read-only.
+---@param src number player server id
+---@return boolean open
+function core.isOpen(src)
+    return openPhones[src] == true
 end
 
 ---Live ped coords for a player, nil when they have no ped (disconnecting / not spawned).

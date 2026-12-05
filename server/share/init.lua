@@ -1,6 +1,10 @@
 ---@type table AirShare core (server.share.core): open-phone tracking + request handshake + proximity.
 local core = require 'server.share.core'
 
+-- Hosted images shared on another resource's behalf: the airshareImage, isPhoneOpen and
+-- mediaConfigured exports, and the 'image' delivery handler (server/share/image.lua).
+require 'server.share.image'
+
 ---Tracks a client's phone open/close state; players appear in others' share sheets only while
 ---their phone is out.
 ---@param open boolean whether the phone is now open

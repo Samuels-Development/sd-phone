@@ -532,7 +532,7 @@ export type NuiMessage =
     | { action: 'sd-phone:notification';       data: { id?: string; app?: string; image?: string; titleKey?: string; title: string; titleVars?: Record<string, string | number>; bodyKey?: string; body?: string; bodyVars?: Record<string, string | number>; time?: string; appId?: string; quietInApp?: boolean; emergency?: boolean; requireInstalledApp?: boolean; otherPhone?: boolean; phoneColor?: string; profileKey?: string; link?: Record<string, unknown> } }
     | { action: 'sd-phone:badges';             data: Record<string, number> }
     | { action: 'sd-phone:badges:patch';       data: Record<string, number> }
-    | { action: 'sd-phone:airshare';           data: { id: string; kind: string; fromName: string; detail?: string } }
+    | { action: 'sd-phone:airshare';           data: { id: string; kind: string; fromName: string; detail?: string; title?: string; app?: string; preview?: string; count?: number } }
     | { action: 'sd-phone:maps:friends:update'; data: FriendsUpdatePush }
     | { action: 'sd-phone:maps:location';       data: { x: number; y: number; h: number } }
     | { action: 'sd-phone:maps:calibrate';      data: { on: boolean } }

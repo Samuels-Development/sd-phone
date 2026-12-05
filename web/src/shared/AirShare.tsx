@@ -9,6 +9,12 @@ export interface AirShareRequest {
     kind:     string;
     fromName: string;
     detail?:  string;
+    /** An image another resource shares (kind 'image', server/share/image.lua): what it is, the app
+     * it comes from, the first image and how many there are. */
+    title?:   string;
+    app?:     string;
+    preview?: string;
+    count?:   number;
 }
 
 const PILL_W = 126;
@@ -24,6 +30,7 @@ export function AirShareCard({ request, onRespond }: {
     const contentRef = useRef<HTMLDivElement>(null);
     const [w, setW] = useState<number | null>(null);
     const [h, setH] = useState<number | null>(null);
+    const [previewOk, setPreviewOk] = useState(true);
 
     useLayoutEffect(() => { setW(probeRef.current?.offsetWidth ?? 416); }, []);
 
@@ -52,8 +59,11 @@ export function AirShareCard({ request, onRespond }: {
         : request.kind === 'document' ? t('common.aDocument', 'a document')
         : request.kind === 'photo' ? t('common.aPhoto', 'a photo')
         : request.kind === 'id-card' ? t('common.anIdCard', 'an ID card')
+        : request.kind === 'image' ? t('common.aPhoto', 'a photo')
         : t('common.aContact', 'a contact');
-    const message = request.kind === 'signature-request'
+    const message = request.kind === 'image' && request.title
+        ? t('common.wantsToShareTitle', '{name} wants to share {title}', { name: request.fromName, title: request.title })
+        : request.kind === 'signature-request'
         ? t('common.asksYouToSign', '{name} asks you to sign a document', { name: request.fromName })
         : request.kind === 'photogram-profile'
             ? (request.detail
@@ -96,12 +106,32 @@ export function AirShareCard({ request, onRespond }: {
                     <div className="flex items-start gap-3 px-6 pt-[52px]">
                         <div className="min-w-0 flex-1">
                             <div className="text-[21px] font-bold text-white">AirShare</div>
+                            {request.app && (
+                                <div className="mt-0.5 truncate text-[13px] font-semibold text-white/45">{request.app}</div>
+                            )}
                             <p className="mt-1 text-[15.5px] leading-snug text-white/60">
                                 {message}
                             </p>
                         </div>
                         <InitialsAvatar name={request.fromName} color={colorFor(request.fromName)} size={64} />
                     </div>
+
+                    {request.kind === 'image' && request.preview && previewOk && (
+                        <div className="relative mx-6 mt-4 overflow-hidden rounded-[18px] bg-white/[0.08]">
+                            <img
+                                src={request.preview}
+                                alt=""
+                                draggable={false}
+                                onError={() => setPreviewOk(false)}
+                                className="block h-[150px] w-full object-cover"
+                            />
+                            {(request.count ?? 1) > 1 && (
+                                <span className="absolute bottom-2 right-2 rounded-full bg-black/60 px-2.5 py-1 text-[13px] font-semibold text-white">
+                                    {t('common.plusMore', '+{n}', { n: (request.count ?? 1) - 1 })}
+                                </span>
+                            )}
+                        </div>
+                    )}
 
                     <div className="flex gap-3 px-6 pb-6 pt-5">
                         <button type="button" onClick={() => close(false)} className="flex-1 rounded-full bg-white/[0.14] py-3.5 text-[17px] font-semibold text-white active:opacity-70">
