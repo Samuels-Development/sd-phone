@@ -12,12 +12,14 @@ local config  = require 'configs.config'
 ---@type table Shared ICE provisioning (server.voice.ice): whether any TURN relay is configured.
 local ice     = require 'server.voice.ice'
 
--- Without a TURN relay the picture never crosses two home networks, and it reads as a bug rather
--- than a setup gap: call connects, self-view works, the peer's pane stays black.
+-- TURN is optional: video calls connect directly over STUN whenever both players' networks allow it.
+-- The relay only carries the pairs that cannot (carrier-grade NAT, hotspots, strict networks), and
+-- without it those calls read as a bug rather than a setup gap: call connects, self-view works, the
+-- peer's pane stays black. Hence a reminder, not an error.
 local hasTurn = ice.cloudflareConfigured() or GetConvar('sd_phone_turn_url', '') ~= ''
 if config.Phone.WarnAboutTurn ~= false and not hasTurn then
-    boot.warn('^3[sd-phone]^0 no TURN relay set: video calls only connect between players on the same network.')
-    boot.warn('^3[sd-phone]^0 set sd_cf_turn_token_id + sd_cf_turn_api_token (free, see the docs), or WarnAboutTurn = false in configs/phone.lua.')
+    boot.warn('^3[sd-phone]^0 no TURN relay set (optional): video calls connect directly for most players, but players on strict networks (carrier-grade NAT, hotspots) will see a black picture.')
+    boot.warn('^3[sd-phone]^0 to cover them, set sd_cf_turn_token_id + sd_cf_turn_api_token (free tier, see the docs), or set WarnAboutTurn = false in configs/phone.lua to hide this.')
 end
 
 -- A fixed username and password is handed to every player's browser, where it can be copied and

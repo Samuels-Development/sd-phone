@@ -41,16 +41,20 @@ return {
     -- where the talking state can't be read).
     TransmitGated      = true,
 
-    -- 'cloudflare' provisions TURN relays (needed for players on different networks) from
-    -- Cloudflare Realtime; 'none' uses STUN only (works on LAN / permissive NATs only).
-    -- This one setting serves every WebRTC feature: video calls and nearby-voice capture.
-    -- Without it, video calls between players on different home connections show a black
-    -- picture. (MDT bodycams need none of this: the watching terminal renders the officer's
-    -- view in-engine, so no video is streamed.)
+    -- OPTIONAL. Video calls and nearby-voice capture connect players directly, using the STUN
+    -- servers below to find each other, and that works for most players on different home
+    -- connections. TURN is a relay for the pairs that cannot connect directly (carrier-grade
+    -- NAT, hotspots, strict uni/work networks); without it those calls show a black picture.
+    -- The direct route is always tried first, so calls that can connect directly never use it.
+    -- 'cloudflare' adds a Cloudflare Realtime TURN relay once the two convars below are set;
+    -- 'none' (or no convars) runs STUN only. This one setting serves every WebRTC feature:
+    -- video calls and nearby-voice capture. (MDT bodycams need none of this: the watching
+    -- terminal renders the officer's view in-engine, so no video is streamed.)
     -- TURN secrets are read from server convars (NOT committed to the repo):
     --     set sd_cf_turn_token_id   "your-cloudflare-turn-token-id"
     --     set sd_cf_turn_api_token  "your-cloudflare-turn-api-token"
-    -- Create them at Cloudflare dash -> Realtime -> TURN. Free tier covers a normal server.
+    -- Create them at Cloudflare dash -> Realtime -> TURN. The free monthly allowance on your own
+    -- Cloudflare account covers a normal server, and only relayed calls count against it.
     Turn = {
         Provider   = 'cloudflare',   -- 'cloudflare' | 'none'
         TtlSeconds = 86400,          -- lifetime of provisioned TURN credentials

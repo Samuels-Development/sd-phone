@@ -377,10 +377,11 @@ return {
     AllowMovementInVideoCall = true,
 
     -- Video calls send the picture peer-to-peer over WebRTC; the call audio stays on your voice
-    -- resource. Public STUN is always used, which is enough when both players share a network.
-    -- A TURN relay is what carries the picture between players on different home connections.
-    -- Without one they get a connected call with a black picture, while their own self-view
-    -- still looks fine, because the self-view never leaves their machine.
+    -- resource. Public STUN is always used, and lets most players connect directly, including
+    -- across different home connections. A TURN relay is OPTIONAL: it carries the picture only
+    -- for the pairs that cannot connect directly (carrier-grade NAT, hotspots, strict networks).
+    -- Without one those players get a connected call with a black picture, while their own
+    -- self-view still looks fine, because the self-view never leaves their machine.
     --
     -- TURN is only for video calls and nearby-voice capture, the two things that talk browser to
     -- browser. Live broadcasts and MDT bodycams do NOT need it: Live sends its picture through the
