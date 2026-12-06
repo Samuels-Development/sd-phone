@@ -58,8 +58,10 @@ return {
     --
     -- Cloudflare gives 1,000 GB of TURN a month free and has no hard cap of its own, so the phone
     -- enforces one: every 5 minutes it reads the account's TURN usage for the last 31 days and,
-    -- at MonthlyCapGB, stops relaying and revokes the logins already out (that stops billing at
-    -- once). Players then connect directly only, until older usage leaves the 31-day window.
+    -- at MonthlyCapGB, stops relaying and revokes the logins already out (Cloudflare drops calls
+    -- on them within about five minutes). Players then connect directly only, until older usage
+    -- leaves the 31-day window. With the cap on, logins last at most 2 hours whatever TtlSeconds
+    -- says, so a login copied out of the game cannot relay for long after the cap trips.
     -- Reading usage needs a Cloudflare API token with "Account Analytics: Read" and your account ID:
     --     set sd_cf_account_id       "your-cloudflare-account-id"
     --     set sd_cf_analytics_token  "your-account-analytics-read-token"

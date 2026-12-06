@@ -9,8 +9,10 @@ local TURN = (config.Voice or {}).Turn or {}
 ---Cloudflare bills TURN egress past 1,000 GB a month and has no hard cap of its own. This reads the
 ---account's TURN egress for the last 31 days from Cloudflare's GraphQL analytics and, once it reaches
 ---Turn.MonthlyCapGB or cannot be read, tells ice.lua to stop handing out Cloudflare credentials and
----to revoke the ones already out, which stops billing at once. A rolling 31 days rather than the
----calendar month keeps every billing period under the cap whatever day the owner's bill starts on.
+---to revoke the ones already out. Cloudflare drops calls on a revoked credential within about five
+---minutes, and credentials expire within two hours, which bounds a copied one. A rolling 31 days
+---rather than the calendar month keeps every billing period under the cap whatever day the owner's
+---bill starts on.
 ---The cap is on by default and fails closed: without the analytics convars it cannot see usage, so
 ---nothing is relayed through Cloudflare until they are set or Turn.MonthlyCapGB is 0.
 local turncap = {}
@@ -28,6 +30,11 @@ local STALE_S <const> = 1800
 local WARN_AT <const> = 0.8
 ---@type number Cap used when an older configs/voice.lua has no MonthlyCapGB.
 local DEFAULT_CAP_GB <const> = 990
+---@type integer Longest Cloudflare credential lifetime while the cap is on. Cloudflare drops a
+---relayed connection a few minutes after its credential is revoked or expires, but keeps accepting
+---new connections on a revoked credential, so only expiry bounds what a copied one can relay after
+---the cap trips.
+local MAX_TTL_S <const> = 7200
 ---@type string Cloudflare's GraphQL analytics endpoint.
 local ENDPOINT <const> = 'https://api.cloudflare.com/client/v4/graphql'
 ---@type string Account-wide TURN egress between two instants. Every TURN key on the account counts,
@@ -238,6 +245,15 @@ end
 ---@return { state: string, usedBytes: number|nil, capBytes: number, readAt: integer|nil, reason: string|nil }
 function turncap.status()
     return { state = stateNow(), usedBytes = usedBytes, capBytes = capBytes, readAt = readAt, reason = failure }
+end
+
+---The lifetime to mint Cloudflare credentials with: the configured one, held to two hours while
+---the cap is on.
+---@param seconds integer configured lifetime (Turn.TtlSeconds)
+---@return integer
+function turncap.credentialTtl(seconds)
+    if capBytes <= 0 then return seconds end
+    return math.min(seconds, MAX_TTL_S)
 end
 
 ---Registers a function to run each time relaying goes from allowed to blocked.

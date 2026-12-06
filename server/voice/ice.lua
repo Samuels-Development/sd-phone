@@ -36,9 +36,14 @@ local ICE_FAILURE_TTL <const> = 60
 ---Clients refresh their copy well inside this, so a call never starts on a credential about to die.
 local REFRESH_LEAD_MAX_S <const> = 3600
 
----@type integer Lifetime of a Cloudflare credential, in seconds. It has to outlast the longest call:
----Cloudflare does not say whether an allocation survives its credential expiring.
+---@type integer Lifetime of a TURN credential, in seconds (Turn.TtlSeconds), as coturn logins use it.
 local TTL = math.max(600, math.floor(tonumber(TURN.TtlSeconds) or 86400))
+
+---@type integer Lifetime of a Cloudflare credential, in seconds: TTL, held to two hours while the
+---usage cap is on (server.voice.turncap). A relayed connection does not survive its credential
+---expiring, so this has to outlast the longest call; every credential is handed out with at least
+---REFRESH_LEAD_MAX_S (or half of this) left.
+local CF_TTL = turncap.credentialTtl(TTL)
 
 ---@alias IceIssued { entries: table, refreshAt: integer, usernames: { name: string, expires: integer }[] }
 
@@ -96,7 +101,7 @@ local function fetchCloudflareTurn()
             p:resolve(entries and entries[1] and entries or nil)
         end,
         'POST',
-        json.encode({ ttl = TTL }),
+        json.encode({ ttl = CF_TTL }),
         {
             ['Authorization'] = 'Bearer ' .. apiToken,
             ['Content-Type']  = 'application/json',
@@ -167,10 +172,10 @@ local function appendCloudflare(src, servers)
                 for _, u in ipairs(previous) do
                     if u.expires > mintedAt then keep[#keep + 1] = u end
                 end
-                for _, u in ipairs(usernamesOf(entries, mintedAt + TTL)) do keep[#keep + 1] = u end
+                for _, u in ipairs(usernamesOf(entries, mintedAt + CF_TTL)) do keep[#keep + 1] = u end
                 issued[src] = {
                     entries   = entries,
-                    refreshAt = mintedAt + TTL - math.min(REFRESH_LEAD_MAX_S, TTL // 2),
+                    refreshAt = mintedAt + CF_TTL - math.min(REFRESH_LEAD_MAX_S, CF_TTL // 2),
                     usernames = keep,
                 }
             else
@@ -210,8 +215,8 @@ function ice.servers(src)
 end
 
 ---Revokes every Cloudflare credential handed out and forgets them, so the next request mints a
----fresh one. Runs when the usage cap stops relaying: an expired or revoked credential stops
----Cloudflare billing at once, so calls already on the relay stop costing anything too.
+---fresh one. Runs when the usage cap stops relaying: Cloudflare drops a call on a revoked
+---credential within about five minutes and bills it until then.
 function ice.revokeAll()
     local all = issued
     issued = {}
