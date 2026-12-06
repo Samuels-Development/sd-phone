@@ -399,7 +399,8 @@ return {
     -- browser. Live broadcasts and MDT bodycams do NOT need it: Live sends its picture through the
     -- game server, and a bodycam is drawn on the watching terminal itself.
     --
-    -- Configure it once in configs/voice.lua; the free Cloudflare path is two convars:
+    -- The free Cloudflare relay is two convars, from Cloudflare dash -> Realtime -> TURN (see Turn
+    -- below for the cost cap it needs):
     --     set sd_cf_turn_token_id  "your-cloudflare-turn-token-id"
     --     set sd_cf_turn_api_token "your-cloudflare-turn-api-token"
     --
@@ -414,6 +415,27 @@ return {
     --
     -- Set this false to silence the boot warning if you deliberately run STUN-only.
     WarnAboutTurn = true,
+
+    -- The Cloudflare relay. Cloudflare gives 1,000 GB a month free and has no cap of its own, so
+    -- the phone enforces one: every 5 minutes it reads the account's TURN usage for the last 31
+    -- days and stops relaying at MonthlyCapGB, until older usage leaves the window. The cap is on
+    -- by default and needs your account ID and a Cloudflare API token with "Account Analytics: Read":
+    --     set sd_cf_account_id      "your-cloudflare-account-id"
+    --     set sd_cf_analytics_token "your-account-analytics-read-token"
+    -- Without them the Cloudflare relay stays off and the server says so at boot. MonthlyCapGB = 0
+    -- relays without a cap, at your own risk of a bill. `sdphone:turn` in the server console shows
+    -- the usage. With the cap on, logins last at most 2 hours whatever TtlSeconds says.
+    Turn = {
+        Provider     = 'cloudflare',   -- 'cloudflare' | 'none' (STUN only)
+        TtlSeconds   = 86400,          -- lifetime of each player's relay login
+        MonthlyCapGB = 990,            -- stop relaying at this many GB in 31 days; 0 = no cap
+    },
+
+    -- Public STUN servers, always used: they let two players find each other to connect directly.
+    StunServers = {
+        'stun:stun.l.google.com:19302',
+        'stun:stun1.l.google.com:19302',
+    },
 
     -- Hold this key/button (while the phone is open) to free the mouse for
     -- camera rotation without closing the phone. Releasing it returns to the

@@ -79,6 +79,23 @@ if config.Phone.RequireItem == false then
     config.Cases.AsItems = false
 end
 
+-- Turn and StunServers moved from configs/voice.lua to configs/phone.lua in 1.1.4. An older voice.lua
+-- that still has them keeps working: its values win, so updating changes nothing, and the server says
+-- once where they belong now.
+do
+    local moved = {}
+    for _, key in ipairs({ 'Turn', 'StunServers' }) do
+        if config.Voice[key] ~= nil then
+            config.Phone[key] = config.Voice[key]
+            moved[#moved + 1] = key
+        end
+    end
+    if moved[1] and IsDuplicityVersion() then
+        print(('^3[sd-phone]^0 %s in configs/voice.lua still apply, but they belong in configs/phone.lua now: move them there.')
+            :format(table.concat(moved, ' and ')))
+    end
+end
+
 -- Server-only secrets: third-party API keys live in configs/server/apikeys.lua, which is NOT in
 -- fxmanifest files{} (the glob is `configs/*.lua`, so the server/ subfolder never ships to a
 -- client). Merged in server-side only, reachable as config.ApiKeys; on the client this stays nil

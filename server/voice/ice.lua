@@ -9,11 +9,12 @@ local crypto = require 'server.crypto'
 ---@type table Cloudflare TURN usage cap (server.voice.turncap): whether relaying is allowed right now.
 local turncap = require 'server.voice.turncap'
 
----@type table Voice config (configs/voice.lua): STUN list + TURN provisioning.
-local CFG  = config.Voice or {}
+---@type table Phone config (configs/phone.lua): the STUN list and TURN provisioning (Turn).
+local CFG  = config.Phone or {}
 ---@type table Public STUN server URLs, always offered to every peer connection.
 local STUN = CFG.StunServers or { 'stun:stun.l.google.com:19302' }
----@type table TURN provisioning config (CFG.Turn): Provider + TtlSeconds.
+---@type table TURN provisioning config (CFG.Turn): Provider + TtlSeconds. No Provider means
+---Cloudflare, the shipped default, so a config without a Turn block still relays once keys are set.
 local TURN = CFG.Turn or {}
 
 ---@type table ICE module; the table returned at end of file.
@@ -262,7 +263,7 @@ end
 ---@return boolean
 function ice.cloudflareConfigured()
     local tokenId, apiToken = cloudflareConvars()
-    return TURN.Provider == 'cloudflare' and tokenId ~= '' and apiToken ~= ''
+    return (TURN.Provider or 'cloudflare') == 'cloudflare' and tokenId ~= '' and apiToken ~= ''
 end
 
 util.onCleanup(function(src)

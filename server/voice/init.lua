@@ -8,7 +8,7 @@ local util   = require 'server.util'
 ---WebRTC feature, video calls included.
 local ice    = require 'server.voice.ice'
 
----@type table Voice config (configs/voice.lua): nearby-capture switches + TURN provisioning.
+---@type table Voice config (configs/voice.lua): the nearby-capture switches.
 local CFG   = config.Voice or {}
 ---@type number Capture radius in metres - how close another player must be to be recordable.
 local RANGE = tonumber(CFG.NearbyRange) or 12.0

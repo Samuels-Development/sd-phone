@@ -9,7 +9,7 @@
 -- that: the phone's screen is a web page, and browsers refuse insecure video connections. If you do
 -- not have one, leave this off.
 --
--- This is NOT the setting for video calls or voice. That is TURN, in configs/voice.lua.
+-- This is NOT the setting for video calls or voice. That is TURN, in configs/phone.lua.
 -- This is NOT where photo uploads go. That is Provider in configs/photos.lua.
 --
 -- If you do turn it on, put these two lines in your server.cfg (never in this file, so a key cannot

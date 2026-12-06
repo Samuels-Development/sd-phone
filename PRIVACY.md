@@ -23,7 +23,7 @@ These calls are made by the server itself.
 |---|---|---|---|
 | **Fivemanage** | Photos, camera videos, voice memos and message attachments created by your players | Whenever a player takes a photo, records a memo, or attaches media | Leave `FivemanageMedia` unset in `configs/server/apikeys.lua`. Uploads then fail and the feature is unavailable. |
 | **Giphy** | The GIF search text a player types, plus your API key | Player searches GIFs in Messages | Leave the Giphy key unset in `configs/server/apikeys.lua` |
-| **Cloudflare Realtime** | Nothing about players. Provisions short-lived TURN credentials | Resource start and credential refresh | `configs/voice.lua` -> `Turn.Provider = 'none'` |
+| **Cloudflare Realtime** | Nothing about players. Provisions short-lived TURN credentials | Resource start and credential refresh | `configs/phone.lua` -> `Turn.Provider = 'none'` |
 | **GitHub** | Your server's outbound IP, as part of a version check | Resource start | `bridge/server/version.lua` |
 
 Player media uploaded to Fivemanage is stored on **their** infrastructure, and your
@@ -38,7 +38,7 @@ IP address is visible to the service.
 | Service | What is sent | When | Turn it off |
 |---|---|---|---|
 | **Cloudflare TURN relay** | The player's **microphone audio**, and their IP | Recording a camera video or going Live while nearby voice capture is on | `configs/voice.lua` -> `RecordNearbyVoices = false` |
-| **Google STUN** | The player's IP | Any voice capture session | `configs/voice.lua` -> empty `StunServers` |
+| **Google STUN** | The player's IP | Any voice capture session | `configs/phone.lua` -> empty `StunServers` |
 | **Map tile CDN** | The player's IP | Opening the Maps app | Self-host tiles and change the base URL in `web/src/apps/maps/data.ts` |
 | **YouTube** | The player's IP and the video id | Only if you set `AllowYouTube` or `AllowedVideos` | `configs/music.lua`, both off by default |
 

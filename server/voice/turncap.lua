@@ -1,8 +1,8 @@
 ---@type table sd-phone config root (configs/config.lua).
 local config = require 'configs.config'
 
----@type table TURN provisioning config (configs/voice.lua Turn): Provider, TtlSeconds, MonthlyCapGB.
-local TURN = (config.Voice or {}).Turn or {}
+---@type table TURN provisioning config (configs/phone.lua Turn): Provider, TtlSeconds, MonthlyCapGB.
+local TURN = (config.Phone or {}).Turn or {}
 
 ---@type table Cloudflare TURN usage cap; the table returned at end of file.
 ---
@@ -28,7 +28,7 @@ local POLL_MS <const> = 300000
 local STALE_S <const> = 1800
 ---@type number Share of the cap that earns a console warning.
 local WARN_AT <const> = 0.8
----@type number Cap used when an older configs/voice.lua has no MonthlyCapGB.
+---@type number Cap used when the Turn block has no MonthlyCapGB (one written before the cap existed).
 local DEFAULT_CAP_GB <const> = 990
 ---@type integer Longest Cloudflare credential lifetime while the cap is on. Cloudflare drops a
 ---relayed connection a few minutes after its credential is revoked or expires, but keeps accepting
@@ -294,7 +294,7 @@ end
 ---@return string|nil
 function turncap.bootWarning(cloudflareOn)
     if not cloudflareOn or capBytes <= 0 or turncap.configured() then return nil end
-    return '^1[sd-phone]^0 Cloudflare TURN relaying is off: the usage cap that keeps it inside Cloudflare\'s free 1,000 GB needs sd_cf_account_id + sd_cf_analytics_token (Account Analytics: Read). Set them (see the docs), or set Turn.MonthlyCapGB = 0 in configs/voice.lua to relay without a cap.'
+    return '^1[sd-phone]^0 Cloudflare TURN relaying is off: the usage cap that keeps it inside Cloudflare\'s free 1,000 GB needs sd_cf_account_id + sd_cf_analytics_token (Account Analytics: Read). Set them (see the docs), or set Turn.MonthlyCapGB = 0 in configs/phone.lua to relay without a cap.'
 end
 
 ---@return string one line describing the cap right now
