@@ -8,6 +8,10 @@ local config = require 'configs.config'
 ---@type table Audible-ring helpers (shared.callring): whose phone rings out loud, and which tone a
 ---bystander is able to play.
 local callring = require 'shared.callring'
+---@type table Case rules (shared.cases): rebuilds the case and phone style a client says it holds.
+local cases = require 'shared.cases'
+---@type table<string, boolean> Valid frame colours (client.framecolors).
+local FRAME_COLORS = require 'client.framecolors'
 
 ---@type table State bag module; the table returned at end of file. Publishes the phone's live
 ---per-player state onto FiveM player state bags, where any resource can read it without an export
@@ -68,6 +72,26 @@ end
 function statebags.syncAirplane(source)
     local cid = player.getIdentifier(source)
     put(source, 'airplaneMode', cid ~= nil and settings.isAirplane(cid) == true)
+end
+
+statebags.publish = put
+
+---Rebuilds a client's `sdPhone` hold value, keeping only what a watcher reads.
+---@param value any a frame colour, `{ c =, f =, k =, s =, h = }`, or false
+---@return string|table|false|nil held nil when the value names no known frame colour
+local function heldValue(value)
+    if value == false then return false end
+    local colour = value
+    if type(value) == 'table' then colour = value.c end
+    if type(colour) ~= 'string' or not FRAME_COLORS[colour] then return nil end
+    if type(value) ~= 'table' then return colour end
+    return {
+        c = colour,
+        f = value.f == true or nil,
+        k = cases.public(cases.clean(value.k)),
+        s = cases.style(value.s),
+        h = value.h == true or nil,
+    }
 end
 
 ---Locks a player out of their phone, or releases them, publishing the result. Server-authoritative:
@@ -245,6 +269,24 @@ AddEventHandler('playerDropped', function()
     put(src, 'phoneDisabled', false)
     put(src, 'phoneRinging', nil)
     published[src] = nil
+end)
+
+---The `sdPhone` bag the other players' prop copies are welded from. Written here because
+---sv_stateBagStrictMode refuses replicated writes from a client.
+RegisterNetEvent('sd-phone:server:statebags:hold', function(value)
+    local src = source
+    if not config.Phone.PropVisibleToOthers then return end
+    local held = heldValue(value)
+    if held == nil then return end
+    put(src, 'sdPhone', held)
+end)
+
+---A bag the server wrote outlives the resource, so every held phone is put away on stop.
+AddEventHandler('onResourceStop', function(resource)
+    if resource ~= GetCurrentResourceName() then return end
+    for src, keys in pairs(published) do
+        if keys.sdPhone then put(src, 'sdPhone', false) end
+    end
 end)
 
 ---Client-reported shell state: open/soft-open/battery are only knowable on the client, so it

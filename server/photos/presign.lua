@@ -246,7 +246,7 @@ end
 ---forget one: a loaded character, no lockout, no live slot, the mint cooldown, and `maxBytes`
 ---reserved against the upload budget before the provider is even asked.
 ---@param src number player the upload will come from
----@param opts { maxBytes: integer } the largest object the caller's claim will accept
+---@param opts { maxBytes: integer, kinds: table, purpose: string } maxBytes is the largest object the caller's claim will accept
 ---@param cb fun(url: string|nil, code: 'unavailable'|'busy'|'cooldown'|'rate-limit'|'provider'|nil)
 function presign.mint(src, opts, cb)
     if uploader.provider() == 'fivemesh' then return fivemesh.mint(src, opts, cb) end
@@ -361,7 +361,7 @@ end
 ---anything the client chose to call the file.
 ---@param src number player making the claim
 ---@param url any URL the client reports, entirely untrusted
----@param opts { maxBytes: integer, kinds: table<'image'|'video'|'audio', boolean> } what this
+---@param opts { maxBytes: integer, kinds: table<'image'|'video'|'audio', boolean>, purpose: string } what this
 ---caller will accept. Both belong to the caller rather than to this module: the Camera and the
 ---MDT bodycam have ceilings an order of magnitude apart, and they take different kinds - Voice
 ---Memos wants audio and only audio, while a camera claim admitting an mp3 would drop a sound file

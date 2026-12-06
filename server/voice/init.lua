@@ -122,12 +122,12 @@ RegisterNetEvent('sd-phone:server:voice:signal', function(payload)
     if not SIGNAL_KINDS[payload.kind] then return end
     -- Descriptions and candidates differ by two orders of magnitude in both size and count, so
     -- they get their own budget; one shared limit would have to be loose enough for the worst of both.
-    local ice = payload.kind == 'ice'
+    local isIce = payload.kind == 'ice'
     -- The mesh sends objects here ({ type, sdp } or a candidate), never bare strings.
-    local data = util.smallTable(payload.data, 16, ice and CANDIDATE_BYTES or SDP_BYTES)
+    local data = util.smallTable(payload.data, 16, isIce and CANDIDATE_BYTES or SDP_BYTES)
     if not data then return end
     local cid = player.getIdentifier(src)
-    if ice then
+    if isIce then
         if not util.rateLimit(cid, 'voice:signal:ice', SIGNAL_WINDOW, CANDIDATES_PER_WINDOW) then return end
     elseif not util.rateLimit(cid, 'voice:signal:sdp', SIGNAL_WINDOW, SDP_PER_WINDOW) then
         return

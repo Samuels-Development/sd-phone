@@ -432,7 +432,7 @@ end
 
 ---Live units and calls. Registering the caller as a unit is what puts them on the board, so the
 ---roster on every other terminal fills in the moment a terminal comes up.
-dispatch.state = access.gated('dispatch.view', function(_src, _payload, me)
+dispatch.state = access.gated('dispatch.view', function(_, _, me)
     local known = units[me.source] ~= nil
     ensureUnit(me)
     if not known then markDirty() end
@@ -442,7 +442,7 @@ end)
 ---Puts the caller's unit on a 10-code. Going available or out of service also drops whatever call
 ---they were on. Not audited: the unit board is volatile memory, and a shift of 10-codes would bury
 ---the actions the Logs section exists to show.
-dispatch.setStatus = access.gated('dispatch.status', function(_src, payload, me)
+dispatch.setStatus = access.gated('dispatch.status', function(_, payload, me)
     local code = payload.code
     if not CODES[code] then return util.fail('mdt.unknownStatusCode', 'Unknown status code') end
     if not util.cooldown(me.citizenid, 'mdt:dispatch:status', STATUS_GAP) then
@@ -463,7 +463,7 @@ dispatch.setStatus = access.gated('dispatch.status', function(_src, payload, me)
 end)
 
 ---Attaches the caller's unit to a call and flips them to 10-6.
-dispatch.attach = access.gated('dispatch.attach', function(_src, payload, me)
+dispatch.attach = access.gated('dispatch.attach', function(_, payload, me)
     local call = calls[payload.callId]
     -- A call off this terminal's board is reported as gone rather than refused, because to this
     -- caller it never existed: the id could only have been guessed.
@@ -484,7 +484,7 @@ dispatch.attach = access.gated('dispatch.attach', function(_src, payload, me)
 end)
 
 ---Detaches the caller's unit from a call and returns them to 10-8.
-dispatch.detach = access.gated('dispatch.attach', function(_src, payload, me)
+dispatch.detach = access.gated('dispatch.attach', function(_, payload, me)
     local call = calls[payload.callId]
     if not call then return util.fail('mdt.callNoLongerActive', 'That call is no longer active') end
 
@@ -500,7 +500,7 @@ dispatch.detach = access.gated('dispatch.attach', function(_src, payload, me)
 end)
 
 ---Coordinates for a call or for a unit on the air, so the client can drop a waypoint on it.
-dispatch.locate = access.gated('dispatch.view', function(_src, payload, me)
+dispatch.locate = access.gated('dispatch.view', function(_, payload, me)
     local domain = access.domain(me)
 
     if payload.callId ~= nil then

@@ -272,7 +272,7 @@ end
 ---Lists every unit carrying a camera, and doubles as the watching terminal's heartbeat: the grid
 ---refreshes on a timer, so a terminal that died without leaving stops answering here and its seat
 ---expires on its own.
-cameras.list = access.gated('cameras.view', function(src, _payload, me)
+cameras.list = access.gated('cameras.view', function(src, _, me)
     if not ENABLED then return util.fail('mdt.camerasNotAvailable', 'Cameras are not available') end
 
     local now = GetGameTimer()

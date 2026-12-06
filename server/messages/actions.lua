@@ -360,6 +360,7 @@ end
 local function previewFor(kind, body, meta)
     if kind == 'image'      then return '📷 Photo' end
     if kind == 'gif'        then return 'GIF' end
+    ---@cast meta table
     if kind == 'money'      then return ((meta.requested and '💵 Requested $%d' or '💵 $%d')):format(meta.amount or 0) end
     if kind == 'voice'      then return '🎤 Voice message' end
     if kind == 'location'   then return '📍 ' .. (body ~= '' and body or 'Location') end

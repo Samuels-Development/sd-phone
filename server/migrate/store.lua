@@ -90,7 +90,7 @@ function store.waitForTables(targets, tries, delayMs)
     for _ = 1, tries do
         local allThere = true
         for _, t in ipairs(targets) do
-            local name   = type(t) == 'table' and t[1] or t
+            local name   = type(t) == 'table' and t[1] or t --[[@as string]]
             local marker = type(t) == 'table' and t[2] or nil
             if not store.tableExists(name) or (marker and not store.tableHasColumn(name, marker)) then
                 allThere = false

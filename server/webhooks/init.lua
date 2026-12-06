@@ -14,6 +14,9 @@ local MAX_DESCRIPTION = 2000
 ---requests a minute and answers 429 past that, so posts are spaced rather than fired at once.
 local SEND_GAP = 2200
 
+---@type table<string, string> Headers every send carries.
+local JSON_HEADERS = { ['Content-Type'] = 'application/json' }
+
 ---@type table<string, { colour: integer, label: string }> Per-app embed dressing, so both feeds
 ---stay readable when an owner points them at the same channel.
 local APPS = {
@@ -72,7 +75,7 @@ local function drain()
                     print(('^3[sd-phone:webhooks]^0 %s webhook rejected the post (HTTP %s)%s'):format(
                         job.app, tostring(status), body and (': ' .. tostring(body):sub(1, 200)) or ''))
                 end
-            end, 'POST', json.encode(job.payload), { ['Content-Type'] = 'application/json' })
+            end, 'POST', json.encode(job.payload), JSON_HEADERS)
 
             if #queue > 0 then Wait(SEND_GAP) end
         end

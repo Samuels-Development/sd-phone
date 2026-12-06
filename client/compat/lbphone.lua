@@ -161,7 +161,7 @@ registerLbExport('GetEquippedPhoneNumber', function()
 end)
 
 ---HasPhoneItem(number?): resolves ownership server-side; the per-number argument is ignored.
-registerLbExport('HasPhoneItem', function(_number)
+registerLbExport('HasPhoneItem', function()
     local ok, has = pcall(lib.callback.await, 'sd-phone:server:compat:selfHasPhone', false)
     return ok and has == true
 end)
@@ -189,7 +189,7 @@ registerLbExport('OpenApp', function(app, data)
 end)
 
 ---CloseApp(options?): warns once and no-ops.
-registerLbExport('CloseApp', function(_options)
+registerLbExport('CloseApp', function()
     warnOnce('CloseApp', 'has no per-app close in sd-phone; leaving the phone as-is')
 end)
 
@@ -237,7 +237,7 @@ registerLbExport('GetFlashlight', function() return flashlightOn end)
 ---Inbound lb-phone:usePhoneItem: opens the phone; the item payload is ignored. config.Debug
 ---prints the breadcrumb at info so the switch still works on its own, while
 ---`setr ox:printlevel:sd-phone debug` reaches the same line live without a restart.
-eventCookies[#eventCookies + 1] = RegisterNetEvent('lb-phone:usePhoneItem', function(_item)
+eventCookies[#eventCookies + 1] = RegisterNetEvent('lb-phone:usePhoneItem', function()
     local trace = 'lbcompat: usePhoneItem received; opening the phone (item payload ignored)'
     if config.Debug then lib.print.info(trace) else lib.print.debug(trace) end
     sd:open()
@@ -437,13 +437,13 @@ stubLbExport('PostBirdy', false)
 -- then warn once and no-op - sd-phone has no Lua setter for install/hidden state.
 
 ---SetAppHidden(app, hidden): resolves the app id, then no-ops.
-registerLbExport('SetAppHidden', function(app, _hidden)
+registerLbExport('SetAppHidden', function(app)
     if not mapApp(app) then return end
     warnOnce('SetAppHidden', 'cannot change home-screen visibility from Lua in sd-phone; the request was ignored')
 end)
 
 ---SetAppInstalled(app, installed): resolves the app id, then no-ops.
-registerLbExport('SetAppInstalled', function(app, _installed)
+registerLbExport('SetAppInstalled', function(app)
     if not mapApp(app) then return end
     warnOnce('SetAppInstalled', 'install state is managed by the sd-phone App Store; the request was ignored')
 end)

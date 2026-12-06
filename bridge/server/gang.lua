@@ -1,7 +1,7 @@
 ---@type table Framework detection (bridge.shared.framework): name ('qb'|'esx'|'ox'|'nd') + live core handle.
 local framework  = require 'bridge.shared.framework'
 ---@type table Player bridge (bridge.server.player): framework-native player object resolution.
-local player_mod = require 'bridge.server.player'
+local playerMod = require 'bridge.server.player'
 ---@type table|nil ox_core helpers (bridge.shared.oxcore); nil on every other framework.
 local ox         = framework.name == 'ox' and require 'bridge.shared.oxcore' or nil
 ---@type table|nil ND_Core helpers (bridge.shared.ndcore); nil on every other framework.
@@ -16,7 +16,7 @@ local gang = {}
 ---@param source number player server id
 ---@return string|nil
 function gang.getName(source)
-    local p = player_mod.get(source)
+    local p = playerMod.get(source)
     if not p then return nil end
     if framework.qb then return p.PlayerData.gang and p.PlayerData.gang.name or nil end
     if framework.name == 'ox' then return (ox.groupByTypes(source, ox.gangTypes)) end
@@ -28,7 +28,7 @@ end
 ---@param source number player server id
 ---@return integer
 function gang.getGrade(source)
-    local p = player_mod.get(source)
+    local p = playerMod.get(source)
     if not p then return 0 end
     if framework.qb then
         return p.PlayerData.gang and p.PlayerData.gang.grade and p.PlayerData.gang.grade.level or 0
@@ -52,7 +52,7 @@ end
 ---@return boolean
 function gang.has(source, gangName, minGrade)
     minGrade = minGrade or 0
-    local p = player_mod.get(source)
+    local p = playerMod.get(source)
     if not p then return false end
 
     if framework.qb then

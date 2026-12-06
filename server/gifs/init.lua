@@ -139,8 +139,9 @@ end
 ---@return table[] gifs { id: string, preview: string, full: string }[]
 local function mapGifs(results)
     local out = {}
-    for i = 1, #(results or {}) do
-        local r   = results[i]
+    local list = results or {}
+    for i = 1, #list do
+        local r   = list[i]
         local img = r.images or {}
         local preview = (img.fixed_width and img.fixed_width.url)
             or (img.fixed_width_small and img.fixed_width_small.url)

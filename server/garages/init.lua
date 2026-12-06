@@ -31,7 +31,7 @@ local LIST_TTL = 2
 ---@type table<string, { at: integer, data: table }> citizenid -> last built list.
 local listCache = {}
 
-util.onCleanup(function(_src, cid) if cid then listCache[cid] = nil end end)
+util.onCleanup(function(_, cid) if cid then listCache[cid] = nil end end)
 
 ---Drops every entry past its TTL. Each one holds a whole vehicle list, and onCleanup only gets a
 ---citizenid on a best-effort basis, so the cache must also be able to empty itself.
@@ -100,22 +100,28 @@ end)
 
 -- No boot print: the detected garage system is available via garages.activeSystem() when needed.
 
----Locks or unlocks a vehicle for its key holder through ai-vehiclekeys, which sets door locks on
----the server. The key check goes through ai-core's key layer. The applied state, or nil when
----ai-vehiclekeys is not running, the vehicle is gone, or the caller holds no key to it.
+---Locks or unlocks a vehicle on the server. ai-vehiclekeys sets door locks itself, after a key check
+---through ai-core's key layer. Renewed-Vehiclekeys reads the `vehicleLock` statebag, which is written
+---here because sv_stateBagStrictMode refuses it from a client, and only for the caller's own plate.
+---The applied state, or nil when neither is running, the vehicle is gone, or the caller may not.
 ---@param src number caller server id
 ---@param netId any network id of the vehicle
 ---@param locked any true to lock
 ---@return boolean|nil locked
 lib.callback.register('sd-phone:server:garages:setLock', function(src, netId, locked)
-    if GetResourceState('ai-vehiclekeys') ~= 'started' then return nil end
-
     local veh = NetworkGetEntityFromNetworkId(tonumber(netId) or 0)
     if not veh or veh == 0 or GetEntityType(veh) ~= 2 then return nil end
 
-    if exports['ai-core']:HasVehicleKeys(src, veh) ~= true then return nil end
-
-    exports['ai-vehiclekeys']:SetLockState(veh, locked == true and 'lock' or 'unlock')
+    if GetResourceState('ai-vehiclekeys') == 'started' then
+        if exports['ai-core']:HasVehicleKeys(src, veh) ~= true then return nil end
+        exports['ai-vehiclekeys']:SetLockState(veh, locked == true and 'lock' or 'unlock')
+    elseif GetResourceState('Renewed-Vehiclekeys') == 'started' then
+        local key = images.key(GetVehicleNumberPlateText(veh))
+        if not key or not ownsPlate(src, key) then return nil end
+        Entity(veh).state:set('vehicleLock', { lock = locked == true and 2 or 1, sound = true }, true)
+    else
+        return nil
+    end
     return locked == true
 end)
 

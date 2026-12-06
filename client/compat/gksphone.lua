@@ -484,59 +484,29 @@ stubExport('TaskUpdate', nil, TASK_WHY)
 stubExport('TaskListUpdate', nil, TASK_WHY)
 stubExport('TaskList', {}, TASK_WHY)
 
--- gksphone's own state bags, mirrored from sd-phone's. sd-phone publishes phoneOpen, softOpen,
--- batteryLevel, airplaneMode, phoneDisabled, inCall, callId and callStatus already; the four below
--- are gksphone's own names for values sd-phone has, written replicated so a server-side reader sees
--- them too. phoneIsCharging and phoneIsChargingStation are absent rather than published false: they
--- describe a charging model sd-phone does not have, and a hard false would read as a live answer.
-
----Publishes one gksphone-named state bag on the local player, replicated so a server-side reader
----resolves it as well.
----@param key string gksphone state bag key
----@param value any
-local function publish(key, value)
-    pcall(function() LocalPlayer.state:set(key, value, true) end)
-end
+-- gksphone's own state bags (phoneNumber, phoneOpen, phoneBattery, phoneSignal) are written by the
+-- server half, since sv_stateBagStrictMode refuses replicated writes from a client. This half only
+-- reports what the server cannot know.
 
 ---Reports the shell state only the client can know to the server, which does the replicated write
----for sd-phone's OWN bags (phoneOpen, softOpen, batteryLevel, airplaneMode) and gives the server
----half a per-player heartbeat to re-apply a jam on.
+---and gets a per-player heartbeat to re-apply a jam on. `signal` follows gksphone's own wording,
+---which describes a BROKEN signal, so it is the inverse of sd-phone's coverage read.
 ---@param open boolean|nil
 local function reportUp(open)
     TriggerServerEvent('sd-phone:server:statebags:report', {
         open    = open,
         soft    = sd:isCompanionOpen() == true,
         battery = sd:getBattery(),
+        signal  = sd:hasService('data') ~= true,
     })
 end
 
----Republishes every gksphone-named bag from sd-phone's live state. `phoneSignal` follows gksphone's
----own wording, which describes a BROKEN signal, so it is the inverse of sd-phone's coverage read.
----The number is published only once the cache is warm, so a cold read never blocks an open.
-local function publishAll(number)
-    if number then publish('phoneNumber', number) end
-    publish('phoneOpen', sd:isOpen() == true)
-    publish('phoneBattery', sd:getBattery())
-    publish('phoneSignal', sd:hasService('data') ~= true)
-end
-
-AddEventHandler('sd-phone:client:openState', function(open)
-    publish('phoneOpen', open == true)
-    publish('phoneSignal', sd:hasService('data') ~= true)
-    if selfCache.number then publish('phoneNumber', selfCache.number) end
-    reportUp(open == true)
-end)
-
-AddEventHandler('sd-phone:client:battery', function(level)
-    publish('phoneBattery', level)
-    TriggerServerEvent('sd-phone:server:statebags:report', { battery = level })
-end)
+AddEventHandler('sd-phone:client:openState', function(open) reportUp(open == true) end)
 
 -- A resource restart lands mid-session, where no open/close edge is coming. The wait lets the
--- character load before the first number lookup, which would otherwise cache a nil.
+-- character load before the server looks the number up.
 CreateThread(function()
     Wait(5000)
-    publishAll(selfInfo().number)
     reportUp(sd:isOpen() == true)
 end)
 

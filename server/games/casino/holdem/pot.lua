@@ -99,7 +99,9 @@ end
 function pot.award(pots, scores, order)
     local awards, totals = {}, {}
     local rank = {}
-    for i = 1, #(order or {}) do rank[order[i]] = i end
+    local seats = order or {}
+    for i = 1, #seats do rank[seats[i]] = i end
+    local function byRank(a, b) return (rank[a] or a) < (rank[b] or b) end
 
     for p = 1, #(pots or {}) do
         local layer = pots[p]
@@ -122,7 +124,7 @@ function pot.award(pots, scores, order)
         end
 
         if #winners > 0 then
-            table.sort(winners, function(a, b) return (rank[a] or a) < (rank[b] or b) end)
+            table.sort(winners, byRank)
             local share = layer.amount // #winners
             local odd = layer.amount % #winners
             for i = 1, #winners do

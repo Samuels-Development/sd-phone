@@ -200,7 +200,7 @@ function M.run(ctx)
     if section('twitter_notifications') then
         for _, n in ipairs(store.lbTwNotifications()) do
             local id = clamp(n.id, 16)
-            local recipient, actor = clamp(n.username, 32), clamp(n['from'], 32)
+            local recipient, actor = clamp(n.username, 32), clamp(n.from, 32)
             local kind = KINDS[tostring(n.type or ''):lower()]
             local post = clamp(n.tweet_id, 16)
             if id and kind and recipient and actor and known[recipient] and known[actor] then

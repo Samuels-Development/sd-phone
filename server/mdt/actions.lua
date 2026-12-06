@@ -49,10 +49,10 @@ end
 ---permission keys they actually hold, and the penal code the charge picker and every total are
 ---computed against. Opening the terminal also opens the shift row hours-on-shift sums.
 ---@param src integer player server id
----@param _payload table normalised payload, unused
+---@param _ table normalised payload, unused
 ---@param me table caller identity from access.identity
 ---@return table envelope with { me, department, grants, offences }
-local function bootstrap(src, _payload, me)
+local function bootstrap(src, _, me)
     store.openSession(me.citizenid)
 
     local dept = me.department
@@ -90,10 +90,8 @@ end
 ---the live unit list. Each column is composed from the same handler the section itself uses, so a
 ---column the caller has no permission for is simply empty and the dashboard still renders.
 ---@param src integer player server id
----@param _payload table normalised payload, unused
----@param _me table caller identity from access.identity
 ---@return table envelope with { recentReports, bulletins, units }
-local function home(src, _payload, _me)
+local function home(src)
     local reports = dataOf(paperwork.reportsList(src, { page = 1 }))
     local board   = dataOf(bulletins.list(src, {}))
     local cad     = dataOf(dispatch.state(src, {}))

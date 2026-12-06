@@ -86,6 +86,23 @@ RegisterNetEvent('sd-phone:server:compat:gks:jam', function(status)
     statebags.setDisabled(source, status == true)
 end)
 
+---Writes gksphone's own names for the shell state the client reported. phoneIsCharging and
+---phoneIsChargingStation stay absent: sd-phone has no charging model, and a hard false would read as
+---a live answer.
+AddEventHandler('sd-phone:server:statebags:report', function(payload)
+    local src = source
+    if type(payload) ~= 'table' then return end
+
+    if payload.signal ~= nil then statebags.publish(src, 'phoneSignal', payload.signal == true) end
+    local level = tonumber(payload.battery)
+    if level then statebags.publish(src, 'phoneBattery', math.max(0, math.min(100, math.floor(level)))) end
+
+    if payload.open == nil then return end
+    local identity = phones.forSource(src)
+    local number = identity and settings.ensurePhoneNumber(identity)
+    if number then statebags.publish(src, 'phoneNumber', number) end
+end)
+
 ---Backs the client AddMapLocation / RemoveMapLocation / UpdateMapLocation trio, each acting on the
 ---caller's own Maps pins. `op` is one of add, remove, update.
 ---@param b? table patch for update operations

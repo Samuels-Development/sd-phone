@@ -84,7 +84,7 @@ end)
 ---AddMessageToMetadataForNumber(source, phoneNumber, message): the same write addressed at whoever
 ---owns a number rather than at the phone in hand. `source` is only the caller's context here, so it
 ---is not required to resolve.
-registerExport('AddMessageToMetadataForNumber', function(_source, phoneNumber, message)
+registerExport('AddMessageToMetadataForNumber', function(_, phoneNumber, message)
     if type(message) ~= 'table' then return false end
     local sender = message.sender or message.number
     return deliver(sender or phoneNumber, phoneNumber, message.message or message.content or message.body)

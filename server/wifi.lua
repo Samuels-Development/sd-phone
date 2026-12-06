@@ -128,7 +128,8 @@ end
 ---@param source number|nil player server id
 ---@return string|nil id network id, nil when not connected
 function wifiServer.connectionOf(source)
-    local id = source and connections[source]
+    if not source then return nil end
+    local id = connections[source]
     if not id then return nil end
 
     local net = wifi.find(id, NETWORKS)
