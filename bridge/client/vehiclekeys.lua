@@ -87,8 +87,8 @@ local function fobLights(veh)
 end
 
 ---Lock or unlock the nearby spawned vehicle for a plate, requesting network control first. Fires
----qbx_vehiclekeys' own lock path when active, Renewed-Vehiclekeys' `vehicleLock` statebag, or asks
----the server to lock it through ai-vehiclekeys; the rest (wasabi_carlock, dusa_vehiclekeys,
+---qbx_vehiclekeys' own lock path when active, or asks the server to lock it through ai-vehiclekeys
+---or Renewed-Vehiclekeys' `vehicleLock` statebag; the rest (wasabi_carlock, dusa_vehiclekeys,
 ---qs-vehiclekeys, qb) read the door lock straight off the entity, so they get the native door lock +
 ---hazard flash. nil when not streamed nearby or the key system refused.
 ---@param plate string
@@ -114,8 +114,10 @@ function M.setLocked(plate, locked)
         PlaySoundFromEntity(-1, 'Remote_Control_Fob', veh, 'PI_Menu_Sounds', false, 0)
         fobLights(veh)
     elseif sys == 'Renewed-Vehiclekeys' then
-        Entity(veh).state:set('vehicleLock', { lock = lockstate, sound = true }, true)
+        local applied = lib.callback.await('sd-phone:server:garages:setLock', false, NetworkGetNetworkIdFromEntity(veh), locked)
+        if applied == nil then return nil end
         fobLights(veh)
+        return applied
     else
         SetVehicleDoorsLocked(veh, lockstate)
         blip(veh, locked)
