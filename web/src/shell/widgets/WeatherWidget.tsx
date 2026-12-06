@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 
 import type { WidgetAlign, WidgetSize } from '@/apps/appstore/appsApi';
-import { PROFILES, backgroundFor, buildForecast, convertTemperature, formatHour, getWeatherLabel, isDaytime, temperatureUnit } from '@/apps/weather/data';
+import { PROFILES, backgroundFor, buildForecast, convertTemperature, formatHour, getWeatherLabel, isDaytime } from '@/apps/weather/data';
 import type { DayForecast, WeatherCode } from '@/apps/weather/data';
 import { WeatherIcon } from '@/apps/weather/WeatherIcon';
 import { t, usesMetricUnits } from '@/i18n';
@@ -72,7 +72,7 @@ export function WeatherWidget({ size, width, height, align = 'left' }: {
                 <div key={i} className="flex flex-1 flex-col items-center gap-1">
                     <span className="text-[10px] tabular-nums opacity-75">{formatHour(h.offset, city.nowTimeGame?.hour)}</span>
                     <WeatherIcon code={h.code} className="opacity-95" style={{ width: px, height: px }} />
-                    <span className="text-[12px] font-semibold tabular-nums">{convertTemperature(h.tempF, metric)}{temperatureUnit(metric)}</span>
+                    <span className="text-[12px] font-semibold tabular-nums">{convertTemperature(h.tempF, metric)}&deg;</span>
                 </div>
             ))}
         </div>
@@ -87,14 +87,14 @@ export function WeatherWidget({ size, width, height, align = 'left' }: {
                             {t('weather.losSantos', 'Los Santos')}
                         </div>
                         <div className="mt-0.5 text-[34px] font-light leading-none tabular-nums tracking-tight">
-                            {convertTemperature(city.nowTempF, metric)}{temperatureUnit(metric)}
+                            {convertTemperature(city.nowTempF, metric)}&deg;
                         </div>
                     </div>
                     <WeatherIcon code={city.nowCode} className="h-[34px] w-[34px] shrink-0 opacity-95" />
                 </div>
                 <div className={`flex flex-col ${al}`}>
                     <div className="truncate text-[12px] font-medium leading-tight opacity-90">{label}</div>
-                    <div className="text-[11px] tabular-nums opacity-70">{`H:${today.high}°  L:${today.low}°`}</div>
+                    <div className="text-[11px] tabular-nums opacity-70">{`H:${convertTemperature(today.high, metric)}°  L:${convertTemperature(today.low, metric)}°`}</div>
                 </div>
             </div>,
         );
@@ -109,13 +109,13 @@ export function WeatherWidget({ size, width, height, align = 'left' }: {
                         {t('weather.losSantos', 'Los Santos')}
                     </div>
                     <div className="mt-0.5 font-light leading-none tabular-nums tracking-tight" style={{ fontSize: big ? 56 : 42 }}>
-                        {convertTemperature(city.nowTempF, metric)}{temperatureUnit(metric)}
+                        {convertTemperature(city.nowTempF, metric)}&deg;
                     </div>
                     <div className="mt-1 truncate font-medium leading-tight opacity-90" style={{ fontSize: big ? 15 : 13 }}>
                         {label}
                     </div>
                     <div className="tabular-nums opacity-70" style={{ fontSize: big ? 13 : 11 }}>
-                        {`H:${today.high}°  L:${today.low}°`}
+                        {`H:${convertTemperature(today.high, metric)}°  L:${convertTemperature(today.low, metric)}°`}
                     </div>
                 </div>
                 <WeatherIcon
@@ -136,9 +136,9 @@ export function WeatherWidget({ size, width, height, align = 'left' }: {
                             <div key={i} className="flex items-center gap-2.5">
                                 <span className="w-[42px] shrink-0 truncate text-[13px] font-medium opacity-90">{d.label}</span>
                                 <WeatherIcon code={d.code} className="h-[18px] w-[18px] shrink-0 opacity-95" />
-                                <span className="w-[30px] shrink-0 text-end text-[13px] tabular-nums opacity-70">{convertTemperature(d.low, metric)}{temperatureUnit(metric)}</span>
+                                <span className="w-[30px] shrink-0 text-end text-[13px] tabular-nums opacity-70">{convertTemperature(d.low, metric)}&deg;</span>
                                 <TempBar day={d} min={min} max={max} />
-                                <span className="w-[30px] shrink-0 text-end text-[13px] font-medium tabular-nums">{convertTemperature(d.high, metric)}{temperatureUnit(metric)}</span>
+                                <span className="w-[30px] shrink-0 text-end text-[13px] font-medium tabular-nums">{convertTemperature(d.high, metric)}&deg;</span>
                             </div>
                         ))}
                     </div>

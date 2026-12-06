@@ -8,8 +8,8 @@ import { useLocaleStore } from '@/stores/localeStore';
 import { useStatusBarLight } from '@/shell/useStatusBarLight';
 import type { WeatherPayload } from '@/core/types';
 import {
-    backgroundFor, buildForecast, convertTemperature, formatHour, formatTimeOfDay,
-    isDaytime, PROFILES, getWeatherLabel, temperatureUnit,
+    backgroundFor, buildForecast, convertTemperature, convertWindSpeed, formatHour, formatTimeOfDay,
+    isDaytime, PROFILES, getWeatherLabel,
 } from './data';
 import type { WeatherCode } from './data';
 import { WeatherIcon } from './WeatherIcon';
@@ -86,13 +86,13 @@ export function Weather({ onClose }: { onClose: () => void }) {
                         <span className="text-[88px] font-thin leading-none tabular-nums">
                             {convertTemperature(city.nowTempF, metric)}
                         </span>
-                        <span className="mt-3 text-[28px] font-thin">{temperatureUnit(metric)}</span>
+                        <span className="mt-3 text-[28px] font-thin">°</span>
                     </div>
                     <div className="text-[18px] font-medium">{WEATHER_LABEL[city.nowCode]}</div>
                     <div className="mt-1 text-[14px] text-white/80">
-                        {t('weather.highLow', 'H:{high} L:{low}', {
-                            high: `${convertTemperature(city.daily[0].high, metric)}${temperatureUnit(metric)}`,
-                            low: `${convertTemperature(city.daily[0].low, metric)}${temperatureUnit(metric)}`,
+                        {t('weather.highLow', 'H:{high}° L:{low}°', {
+                            high: convertTemperature(city.daily[0].high, metric),
+                            low: convertTemperature(city.daily[0].low, metric),
                         })}
                     </div>
                 </div>
@@ -106,16 +106,18 @@ export function Weather({ onClose }: { onClose: () => void }) {
                             <div key={h.offset} className="flex w-[50px] shrink-0 flex-col items-center gap-1.5">
                                 <span className="text-[13px] text-white/80">{formatHour(h.offset, city.nowTimeGame?.hour)}</span>
                                 <WeatherIcon code={h.code} className="h-[30px] w-[30px]" strokeWidth={1.8} />
-                                <span className="text-[18px] font-medium tabular-nums">{convertTemperature(h.tempF, metric)}{temperatureUnit(metric)}</span>
+                                <span className="text-[18px] font-medium tabular-nums">{convertTemperature(h.tempF, metric)}°</span>
                             </div>
                         ))}
                     </div>
                 </Card>
 
                 <div className="grid grid-cols-2 gap-2 px-3 pb-6 pt-2">
-                    <Tile label={t('weather.feelsLike', 'Feels Like')} value={`${convertTemperature(city.feelsLikeF, metric)}${temperatureUnit(metric)}`} />
+                    <Tile label={t('weather.feelsLike', 'Feels Like')} value={`${convertTemperature(city.feelsLikeF, metric)}°`} />
                     <Tile label={t('weather.humidity', 'Humidity')}   value={`${city.humidity}%`} />
-                    <Tile label={t('weather.wind', 'Wind')}       value={t('weather.windMph', '{speed} mph', { speed: city.windMph })} />
+                    <Tile label={t('weather.wind', 'Wind')}       value={metric
+                        ? t('weather.windKmh', '{speed} km/h', { speed: convertWindSpeed(city.windMph, true) })
+                        : t('weather.windMph', '{speed} mph', { speed: city.windMph })} />
                     <Tile label={t('weather.uvIndex', 'UV Index')}   value={`${city.uvIndex}`} />
                     <Tile
                         label={t('weather.sunrise', 'Sunrise')}

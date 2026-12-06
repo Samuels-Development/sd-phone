@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Check } from 'lucide-react';
 
-import { t } from '@/i18n';
+import { t, usesMetricUnits } from '@/i18n';
 import { formatMediumDate } from '@/lib/time';
 import { useIosPush } from '@/hooks/useIosPush';
 import { SUPPORTED_LOCALES, useLocaleStore } from '@/stores/localeStore';
@@ -16,6 +16,7 @@ export function LanguageRegionPage({ onBack }: { onBack: () => void }) {
 
     const current = SUPPORTED_LOCALES.find(o => o.code === locale)?.name ?? 'English';
     const isBrazilianPortuguese = locale.toLowerCase() === 'pt-br';
+    const metric = usesMetricUnits(locale);
 
     const subNode = picking ? (
         <LanguagePickerPage
@@ -41,14 +42,14 @@ export function LanguageRegionPage({ onBack }: { onBack: () => void }) {
                 <ListRow label={t('settings.calendar', 'Calendar')}    value={t('settings.calendarGregorian', 'Gregorian')} divider />
                 <ListRow
                     label={t('settings.temperature', 'Temperature')}
-                    value={isBrazilianPortuguese
+                    value={metric
                         ? t('settings.temperatureCelsius', '°C')
                         : t('settings.temperatureFahrenheit', '°F')}
                     divider
                 />
                 <ListRow
                     label={t('settings.measurement', 'Measurement')}
-                    value={isBrazilianPortuguese
+                    value={metric
                         ? t('settings.measurementMetric', 'Metric')
                         : t('settings.measurementImperial', 'Imperial')}
                 />

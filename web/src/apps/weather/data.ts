@@ -45,8 +45,8 @@ export function convertTemperature(fahrenheit: number, metric: boolean): number 
     return metric ? Math.round((fahrenheit - 32) * 5 / 9) : Math.round(fahrenheit);
 }
 
-export function temperatureUnit(metric: boolean): string {
-    return metric ? '°C' : '°F';
+export function convertWindSpeed(mph: number, metric: boolean): number {
+    return metric ? Math.round(mph * 1.609344) : Math.round(mph);
 }
 
 
