@@ -1,5 +1,17 @@
 -- Phone open / close behaviour.
 return {
+    -- Whether a player needs a phone item to use the phone. Set false and
+    -- every player has a phone: the keybind (and Command below) opens the
+    -- first phone in Items, or the colour of a phone item they do carry.
+    -- Unique phones and SIM cards need real phone items, so they switch off
+    -- while this is false, and phone cases stay with the character
+    -- (configs/cases.lua AsItems).
+    RequireItem = true,
+
+    -- A chat command that opens and closes the phone, as well as the keybind.
+    -- 'phone' gives /phone. nil for no command.
+    Command = nil,
+
     -- Inventory items that open the phone when used. Each entry maps an item
     -- name to a frame colour; that colour drives both the on-screen rail and
     -- the prop model held in hand (PropPrefix .. colour). Every colour here has
@@ -7,9 +19,9 @@ return {
     -- variant by shipping the matching `sd_phone_<colour>` prop, listing it here
     -- and adding its hex to web/src/shell/frameColors.ts.
     -- Order matters: the keybind opens the first owned variant when the
-    -- last-used one isn't held. Every way of opening the phone (keybind, item,
-    -- exports, compat commands) requires one of these items, so {} means
-    -- nobody can open the phone.
+    -- last-used one isn't held. While RequireItem is true, every way of opening
+    -- the phone (keybind, item, exports, compat commands) needs one of these
+    -- items, so {} means nobody can open the phone.
     Items = {
         { item = 'phone_black',         color = 'black'         },
         { item = 'phone_blue',          color = 'blue'          },

@@ -777,6 +777,13 @@ lib.addKeybind({
     onPressed   = TogglePhone,
 })
 
+-- Optional chat command (configs/phone.lua Command), the same toggle as the keybind and through the
+-- same ownership gate.
+if type(config.Phone.Command) == 'string' and config.Phone.Command ~= '' then
+    RegisterCommand(config.Phone.Command, function() TogglePhone() end, false)
+    TriggerEvent('chat:addSuggestion', '/' .. config.Phone.Command, locale.t('phone.commandHelp', 'Open or close your phone'))
+end
+
 -- Hold-to-look: press frees the mouse for camera rotation, release restores the cursor.
 lib.addKeybind({
     name        = 'sdphone_look',

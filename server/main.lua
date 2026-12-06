@@ -184,53 +184,11 @@ local function RegisterPhoneItems()
     end
 end
 
----@type string[] Every configured phone item name once, in config order: the list a single
----inventory read asks about, instead of one search per item.
-local PHONE_ITEM_NAMES = {}
-do
-    local seen = {}
-    for _, entry in ipairs(config.Phone.Items or {}) do
-        if type(entry.item) == 'string' and not seen[entry.item] then
-            seen[entry.item] = true
-            PHONE_ITEM_NAMES[#PHONE_ITEM_NAMES + 1] = entry.item
-        end
-    end
-end
+---@type table Phone ownership (server.phoneowner): which phone a player opens, item or not.
+local phoneowner = require 'server.phoneowner'
 
----Server-authoritative ownership gate for the keybind: returns the phone to open, preferring the
----one the client used last among those owned (that colour and kind, then that colour of any kind),
----else the first owned. Every phone item is counted in one inventory read up front.
----@param source integer player server id
----@param preferred string|nil last-used frame colour hint
----@param preferFold boolean|nil whether the last-used phone was a foldable
----@param preferLook string|nil the design of the last-used phone
----@return string|nil color frame colour to open with, nil when no phone item is owned
----@return boolean fold whether that phone is a foldable
----@return string look the design of that phone
----@return string? item that phone's item name
-local function ResolveOwnedColor(source, preferred, preferFold, preferLook)
-    local items = config.Phone.Items or {}
-    if #PHONE_ITEM_NAMES == 0 then return nil, false, 'classic', nil end
-    local held = inv.countMany(source, PHONE_ITEM_NAMES)
-    if preferred then
-        local other
-        for _, entry in ipairs(items) do
-            if entry.color == preferred and (held[entry.item] or 0) > 0 then
-                if (preferFold == nil or folds(entry) == preferFold) and (preferLook == nil or lookOf(entry) == preferLook) then
-                    return entry.color, folds(entry), lookOf(entry), entry.item
-                end
-                other = other or entry
-            end
-        end
-        if other then return other.color, folds(other), lookOf(other), other.item end
-    end
-    for _, entry in ipairs(items) do
-        if (held[entry.item] or 0) > 0 then
-            return entry.color, folds(entry), lookOf(entry), entry.item
-        end
-    end
-    return nil, false, 'classic', nil
-end
+---@type string[] Every configured phone item name once, in config order (server.phoneowner).
+local PHONE_ITEM_NAMES = phoneowner.names
 
 ---Clears the cached carry answer of every player a phone item just moved for. Deferred a tick:
 ---inventory hooks fire before the move lands, and a read in between would cache the old state.
@@ -296,7 +254,7 @@ end
 ---colour string normally; under unique phones { color, pending = true } and the deferred
 ---simState push corrects hasSim/number - and the colour, since the session's active phone wins.
 lib.callback.register('sd-phone:server:phone:resolveOpen', function(source, preferred, preferFold, preferLook)
-    local color, fold, look, item = ResolveOwnedColor(source, preferred, preferFold, preferLook)
+    local color, fold, look, item = phoneowner.resolve(source, preferred, preferFold, preferLook)
     if item then require('server.cases.actions').phoneOpened(source, item, nil) end
     if not simState.active then return color, fold, look end
     if not color then return nil end
@@ -316,13 +274,14 @@ CreateThread(function()
 end)
 
 ---Public export: does this player own a phone - exports['sd-phone']:hasPhone(source). Returns
----the frame colour of the first owned phone item, or nil when the player owns none.
+---the frame colour of the first owned phone item, or nil when the player owns none. With
+---RequireItem off every player has one: the default phone's colour when they carry no item.
 ---@param source number player server id
 ---@return string|nil color owned frame colour, nil when no phone item is owned
 exports('hasPhone', function(source)
     if type(source) ~= 'number' then return nil end
     if not GetPlayerName(source) then return nil end
-    return (ResolveOwnedColor(source, nil))
+    return (phoneowner.resolve(source, nil))
 end)
 
 require 'server.compat.lbphone.clientsupport'

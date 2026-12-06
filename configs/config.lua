@@ -68,6 +68,17 @@ local config = {
     Shells      = require 'configs.shells',        -- selectable phone chassis, and whether players may pick
 }
 
+-- With RequireItem off a player may carry no phone item at all, so what lives on a phone item cannot
+-- work: unique phones switch off, and phone cases stay with the character instead of on the item.
+-- Settled here, on both sides, so every reader of these flags agrees.
+if config.Phone.RequireItem == false then
+    if config.Sim.Enabled and IsDuplicityVersion() then
+        print('^3[sd-phone]^0 Unique phones are off: they need phone items, and configs/phone.lua has RequireItem = false.')
+    end
+    config.Sim.Enabled = false
+    config.Cases.AsItems = false
+end
+
 -- Server-only secrets: third-party API keys live in configs/server/apikeys.lua, which is NOT in
 -- fxmanifest files{} (the glob is `configs/*.lua`, so the server/ subfolder never ships to a
 -- client). Merged in server-side only, reachable as config.ApiKeys; on the client this stays nil

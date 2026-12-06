@@ -22,11 +22,12 @@ local carryCache = {}
 
 ---Whether a player is carrying a phone right now. A server that gates the phone behind an item
 ---answers from the inventory, in one read, reused for CARRY_TTL; one with no phone items
----configured has no item to lose, so everyone carries one.
+---configured, or with RequireItem off, has no item to lose, so everyone carries one.
 ---@param src number player server id
 ---@return boolean carrying
 function util.carriesPhone(src)
-    if #((config.Phone or {}).Items or {}) == 0 then return true end
+    local phone = config.Phone or {}
+    if phone.RequireItem == false or #(phone.Items or {}) == 0 then return true end
     local now = GetGameTimer()
     local hit = carryCache[src]
     if hit then
