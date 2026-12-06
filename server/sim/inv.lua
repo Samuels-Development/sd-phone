@@ -183,10 +183,10 @@ end
 ---
 ---Tray mode activates a blank card found in the tray, because dragging one in is the whole
 ---interaction there and nothing else would ever stamp it.
----@param source number player server id
+---@param _ number player server id
 ---@param phone { slot: number, metadata: table }
 ---@return string|nil number bare-digit SIM number, nil when no SIM is installed
-function inv.getSimNumber(source, phone)
+function inv.getSimNumber(_, phone)
     if tray.configured and tray.supported() then
         -- No tray id means this phone's tray has never been opened, so it holds no SIM. Minting
         -- one here would write metadata on every read for no gain.

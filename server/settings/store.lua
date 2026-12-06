@@ -504,7 +504,7 @@ end
 
 ---Finds the citizen who owns a given phone number, comparing raw digits on both sides; input
 ---with no digits returns nil. Read-only.
----@param number string phone number in any formatting
+---@param number string|number phone number in any formatting
 ---@return string|nil citizenid owner, nil if unowned
 function store.getCitizenByNumber(number)
     local digits = (tostring(number or ''):gsub('%D', ''))

@@ -189,7 +189,7 @@ end
 
 ---Inserts a new document row. Both timestamps are set to `doc.ts` on insert.
 ---@param cid string owner citizenid
----@param doc { id: string, folderId: string|nil, name: string, kind: string, content: string|nil, url: string|nil, size: number, locked: boolean, source: string|nil, ts: number }
+---@param doc { id: string, folderId: string|nil, name: string, kind: string, content: string|nil, url: string|nil, size: number, locked: boolean|integer, source: string|nil, ts: number }
 function store.createDoc(cid, doc)
     MySQL.insert.await([[
         INSERT INTO `phone_documents`

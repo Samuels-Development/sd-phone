@@ -321,9 +321,9 @@ end)
 
 ---The phone closing mid-watch must hand the view back, or the officer is left staring through a
 ---camera with no way to leave it.
----@param open boolean
-AddEventHandler('sd-phone:client:openState', function(open)
-    if not open then release() end
+---@param isOpen boolean
+AddEventHandler('sd-phone:client:openState', function(isOpen)
+    if not isOpen then release() end
 end)
 
 AddEventHandler('onResourceStop', function(resource)

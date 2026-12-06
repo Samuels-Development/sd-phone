@@ -253,7 +253,7 @@ local function reportPayload(data, medical)
     }
 end
 
-local function saveLegacyReport(mdtName, tabId, creator, data, medical)
+local function saveLegacyReport(_, tabId, creator, data, medical)
     if tabId ~= 'reports' then return refusal('CreateMDTReport.' .. tabId, 'only the reports tab maps to SD paperwork') end
     local payload, why = reportPayload(data, medical)
     if not payload then return refusal('CreateMDTReport.fields', why) end
@@ -267,7 +267,7 @@ local function saveLegacyReport(mdtName, tabId, creator, data, medical)
     return tonumber(report.ref and report.ref:match('(%d+)$')) or report.ref
 end
 
-local function updateLegacyReport(mdtName, tabId, creator, data, medical)
+local function updateLegacyReport(_, _, creator, data, medical)
     if type(data) ~= 'table' or not data.id then return refusal('UpdateMDTReport.id', 'UpdateMDTReport needs a report id') end
     local payload, why = reportPayload(data, medical)
     if not payload then return refusal('UpdateMDTReport.fields', why) end

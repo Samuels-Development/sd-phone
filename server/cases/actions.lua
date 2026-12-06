@@ -685,10 +685,10 @@ end
 
 ---The picture on a player's photo sticker, for the clients that draw their phone. It was checked
 ---against the buyer's gallery when the case was made, so it is safe to hand to a watcher.
----@param src number player server id
+---@param _ number player server id
 ---@param payload any { target }: the wearer's server id
 ---@return table envelope { url }
-function actions.photo(src, payload)
+function actions.photo(_, payload)
     local target = type(payload) == 'table' and math.tointeger(tonumber(payload.target)) or nil
     if not target or not ENABLED then return util.ok({ url = false }) end
     local cid = player.getIdentifier(target)

@@ -24,6 +24,9 @@ local QUEEN    = { DIAG[1], DIAG[2], DIAG[3], DIAG[4], ORTHO[1], ORTHO[2], ORTHO
 ---@type table<string, boolean> Pieces a pawn may promote to, as the mover's upper-case letter.
 local PROMOS = { Q = true, R = true, B = true, N = true }
 
+---@type integer[] Files a pawn captures toward, relative to its own.
+local PAWN_SIDES <const> = { -1, 1 }
+
 ---@return integer row 0..7, 0 being rank 8
 local function rowOf(sq) return sq // 8 end
 ---@return integer column 0..7, 0 being the a-file
@@ -147,7 +150,7 @@ local function genPseudo(state, c)
                     local two = (r + 2 * dir) * 8 + cc
                     if r == startRow and empty(two) then moves[#moves + 1] = { from = sq, to = two, flag = '2pawn' } end
                 end
-                for _, dc in ipairs({ -1, 1 }) do
+                for _, dc in ipairs(PAWN_SIDES) do
                     local tr, tc = r + dir, cc + dc
                     if onBoard(tr, tc) then
                         local t = tr * 8 + tc

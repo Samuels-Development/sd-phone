@@ -3,11 +3,11 @@ local W = require 'configs.weather'
 
 ---@type table<number, string> Reverse lookup: GTA weather-type joaat hash -> the readable code the app understands.
 local HASHES = {
-    [`EXTRASUNNY`] = 'EXTRASUNNY', [`CLEAR`]     = 'CLEAR',     [`NEUTRAL`]   = 'NEUTRAL',
-    [`SMOG`]       = 'SMOG',       [`FOGGY`]     = 'FOGGY',     [`OVERCAST`]  = 'OVERCAST',
-    [`CLOUDS`]     = 'CLOUDS',     [`CLEARING`]  = 'CLEARING',  [`RAIN`]      = 'RAIN',
-    [`THUNDER`]    = 'THUNDER',    [`SNOWLIGHT`] = 'SNOWLIGHT', [`SNOW`]      = 'SNOW',
-    [`BLIZZARD`]   = 'BLIZZARD',   [`XMAS`]      = 'XMAS',      [`HALLOWEEN`] = 'HALLOWEEN',
+    [joaat('EXTRASUNNY')] = 'EXTRASUNNY', [joaat('CLEAR')]     = 'CLEAR',     [joaat('NEUTRAL')]   = 'NEUTRAL',
+    [joaat('SMOG')]       = 'SMOG',       [joaat('FOGGY')]     = 'FOGGY',     [joaat('OVERCAST')]  = 'OVERCAST',
+    [joaat('CLOUDS')]     = 'CLOUDS',     [joaat('CLEARING')]  = 'CLEARING',  [joaat('RAIN')]      = 'RAIN',
+    [joaat('THUNDER')]    = 'THUNDER',    [joaat('SNOWLIGHT')] = 'SNOWLIGHT', [joaat('SNOW')]      = 'SNOW',
+    [joaat('BLIZZARD')]   = 'BLIZZARD',   [joaat('XMAS')]      = 'XMAS',      [joaat('HALLOWEEN')] = 'HALLOWEEN',
 }
 
 ---The weathersync resource to bridge: the configured pin when W.System names one, else the first

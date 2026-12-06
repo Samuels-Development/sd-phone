@@ -31,7 +31,7 @@ local LIST_TTL = 2
 ---@type table<string, { at: integer, data: table }> citizenid -> last built list.
 local listCache = {}
 
-util.onCleanup(function(_src, cid) if cid then listCache[cid] = nil end end)
+util.onCleanup(function(_, cid) if cid then listCache[cid] = nil end end)
 
 ---Drops every entry past its TTL. Each one holds a whole vehicle list, and onCleanup only gets a
 ---citizenid on a best-effort basis, so the cache must also be able to empty itself.

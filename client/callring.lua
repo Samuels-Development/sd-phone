@@ -95,7 +95,7 @@ if cfg.Enabled ~= false then
 
     ---Server to client: a player's phone started or stopped ringing out loud. The local player is
     ---skipped, since their own ringtone already plays on their own phone.
-    AddStateBagChangeHandler('phoneRinging', nil, function(bagName, _key, value)
+    AddStateBagChangeHandler('phoneRinging', nil, function(bagName, _, value)
         local src = bagOwner(bagName)
         if not src or src == cache.serverId then return end
 

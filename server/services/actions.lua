@@ -197,21 +197,21 @@ local function buildMyCompany(src)
             if fired[ecid] then goto continue end
             local r    = byCid[ecid]
             local esrc = online[ecid]
-            local status, grade
+            local status, level
             local st   = esrc and job.getState(esrc)
             if st and st.name == myJob then
                 local d = st.duty
                 status = (d == nil or d) and 'duty' or 'offduty'
-                grade  = r.fwGrade or r.savedGrade or 0
+                level  = r.fwGrade or r.savedGrade or 0
             else
                 status = 'away'
-                grade  = r.savedGrade or r.fwGrade or 0
+                level  = r.savedGrade or r.fwGrade or 0
             end
             roster[#roster + 1] = {
                 id     = ecid,
                 name   = r.name or ecid,
-                rank   = gradeMap[grade] or ('Grade ' .. tostring(grade)),
-                grade  = grade,
+                rank   = gradeMap[level] or ('Grade ' .. tostring(level)),
+                grade  = level,
                 status = status,
                 online = esrc ~= nil,
                 self   = ecid == realCid or nil,

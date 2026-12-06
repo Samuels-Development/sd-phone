@@ -108,8 +108,8 @@ end
 ---@param design CaseDesign a design that came out of rules.clean
 ---@return { [1]: string, [2]: number, [3]: number, [4]: number, [5]: integer?, [6]: number? }[] parts model, x, y, z, tint row, degrees turned
 local function partsOf(body, design)
-    local b, style = DATA.Bodies[body], DATA.Styles[design.style]
-    local back = b.backY + style.back
+    local b, caseStyle = DATA.Bodies[body], DATA.Styles[design.style]
+    local back = b.backY + caseStyle.back
     local parts = { { ('sd_case_%s_%s'):format(design.style, body), 0.0, 0.0, 0.0, design.color } }
     if design.pattern then
         parts[#parts + 1] = { ('sd_case_pat_%s_%s'):format(design.pattern, b.patternBase), b.patternDx, back + DATA.PatternLift, 0.0, design.patternColor }
@@ -222,10 +222,10 @@ local function stickPhoto(parent, body, design, entry)
         return
     end
     entry.photoSlot = slot
-    local b, style = DATA.Bodies[body], DATA.Styles[design.style]
+    local b, caseStyle = DATA.Bodies[body], DATA.Styles[design.style]
     local photo, index = rules.photoSticker(design)
     local x, z, turned, lift = rules.stickerPlace(photo, index)
-    local obj = attach(parent, ('sd_case_stk_photo_%d%s'):format(slot, rules.stickerSuffix(photo)), b.midX + x, b.backY + style.back + lift, z, nil, turned)
+    local obj = attach(parent, ('sd_case_stk_photo_%d%s'):format(slot, rules.stickerSuffix(photo)), b.midX + x, b.backY + caseStyle.back + lift, z, nil, turned)
     if worn[parent] ~= entry then
         if obj then DeleteObject(obj) end
         return
@@ -239,8 +239,8 @@ end
 ---@param design CaseDesign a design that came out of rules.clean, with a charm
 ---@param entry table the prop's entry in `worn`
 local function hang(parent, body, design, entry)
-    local b, style = DATA.Bodies[body], DATA.Styles[design.style]
-    local pivot = vector3(b.charmX, b.midY, b.bottomZ - style.side)
+    local b, caseStyle = DATA.Bodies[body], DATA.Styles[design.style]
+    local pivot = vector3(b.charmX, b.midY, b.bottomZ - caseStyle.side)
     local segs = {}
     for _, segment in ipairs(DATA.CharmParts[design.charm] or {}) do
         local obj = attach(parent, 'sd_case_charm_' .. segment, pivot.x, pivot.y, pivot.z, design.charmColor)

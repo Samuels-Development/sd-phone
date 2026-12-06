@@ -8,7 +8,7 @@ local IN = (MDT.Dispatch or {}).Ingest or {}
 ---@type table<string, boolean> Per-system switches; a system runs unless it is explicitly false.
 local SYSTEMS = type(IN.Systems) == 'table' and IN.Systems or {}
 ---@type boolean Whether the relay runs at all.
-local ENABLED = MDT.Enabled == true and IN.Enabled ~= false and SYSTEMS['aty_dispatchv2'] ~= false
+local ENABLED = MDT.Enabled == true and IN.Enabled ~= false and SYSTEMS.aty_dispatchv2 ~= false
 ---@type integer Milliseconds this client refuses to relay the same alert again for. The server
 ---deduplicates across players; this only stops one client sending the same alert twice.
 local REPEAT_MS = 5000

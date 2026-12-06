@@ -47,10 +47,10 @@ registerLbExport('GetMDTPermissions', function(mdtName) return sharedMdt('GetMDT
 
 -- Popup helpers with nothing to act on here: dispatches are read on the board, not as an
 -- on-screen notification, so visibility is always on and nothing is ever on screen.
-registerLbExport('ToggleDispatchVisible', function(_visible) end)
+registerLbExport('ToggleDispatchVisible', function() end)
 registerLbExport('IsDispatchVisible', function() return true end)
 registerLbExport('IsDispatchOnScreen', function() return false end)
-registerLbExport('ViewDispatchInTablet', function(_id) return false end)
+registerLbExport('ViewDispatchInTablet', function() return false end)
 
 ---Deregisters the shim's export handlers when the real lb-tablet starts mid-session.
 AddEventHandler('onClientResourceStart', function(resource)

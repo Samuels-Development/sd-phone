@@ -1,7 +1,7 @@
 ---@type table Framework detection (bridge.shared.framework): name ('qb'|'esx') + live core handle.
 local framework  = require 'bridge.shared.framework'
 ---@type table Player bridge (bridge.server.player): framework-native player object resolution.
-local player_mod = require 'bridge.server.player'
+local playerMod = require 'bridge.server.player'
 ---@type table|nil ox_core helpers (bridge.shared.oxcore); nil on every other framework.
 local ox         = framework.name == 'ox' and require 'bridge.shared.oxcore' or nil
 ---@type table|nil ND_Core helpers (bridge.shared.ndcore); nil on every other framework.
@@ -25,7 +25,7 @@ end
 ---@param source number player server id
 ---@return string|nil
 function job.getName(source)
-    local p = player_mod.get(source)
+    local p = playerMod.get(source)
     if not p then return nil end
     if framework.name == 'esx'  then return p.job and p.job.name or nil end
     if framework.qb then return p.PlayerData.job and p.PlayerData.job.name or nil end
@@ -38,7 +38,7 @@ end
 ---@param source number player server id
 ---@return integer
 function job.getGrade(source)
-    local p = player_mod.get(source)
+    local p = playerMod.get(source)
     if not p then return 0 end
     if framework.name == 'esx'  then return p.job and p.job.grade or 0 end
     if framework.qb then
@@ -63,7 +63,7 @@ end
 ---@return boolean
 function job.has(source, jobName, minGrade)
     minGrade = minGrade or 0
-    local p = player_mod.get(source)
+    local p = playerMod.get(source)
     if not p then return false end
 
     if framework.qb then
@@ -111,7 +111,7 @@ end
 ---@param esxBossGrade? integer ESX boss-grade threshold. Default 0.
 ---@return boolean
 function job.isBoss(source, jobName, esxBossGrade)
-    local p = player_mod.get(source)
+    local p = playerMod.get(source)
     if not p then return false end
 
     if framework.qb then
@@ -169,7 +169,7 @@ end
 ---@param grade? integer Default 0.
 ---@return boolean
 function job.set(source, jobName, grade)
-    local p = player_mod.get(source)
+    local p = playerMod.get(source)
     if not p then return false end
     grade = grade or 0
 
@@ -197,7 +197,7 @@ end
 ---@param source number player server id
 ---@return boolean|nil
 function job.getDuty(source)
-    local p = player_mod.get(source)
+    local p = playerMod.get(source)
     if not p then return nil end
     if framework.qb then
         return p.PlayerData.job ~= nil and p.PlayerData.job.onduty == true
@@ -220,7 +220,7 @@ end
 ---@return { name: string|nil, grade: integer, duty: boolean|nil }|nil
 function job.getState(source)
     if framework.qb then
-        local p = player_mod.get(source)
+        local p = playerMod.get(source)
         if not p then return nil end
         local data = p.PlayerData.job
         return {
@@ -230,11 +230,11 @@ function job.getState(source)
         }
     end
     if framework.name == 'esx' then
-        local p = player_mod.get(source)
+        local p = playerMod.get(source)
         if not p then return nil end
         return { name = p.job and p.job.name or nil, grade = p.job and p.job.grade or 0, duty = esxDuty(p.job) }
     end
-    if not player_mod.get(source) then return nil end
+    if not playerMod.get(source) then return nil end
     return { name = job.getName(source), grade = job.getGrade(source), duty = job.getDuty(source) }
 end
 
@@ -256,7 +256,7 @@ end
 ---@return table<string, integer>|nil jobs jobName -> grade level
 function job.getAll(source)
     local out = {}
-    local p = player_mod.get(source)
+    local p = playerMod.get(source)
     if not p then return nil end
 
     if framework.qb then
@@ -332,7 +332,7 @@ end
 ---@param onDuty boolean
 ---@return boolean applied true when the framework applied it
 function job.setDuty(source, onDuty)
-    local p = player_mod.get(source)
+    local p = playerMod.get(source)
     if not p then return false end
     if framework.qb then
         p.Functions.SetJobDuty(onDuty == true)
@@ -367,13 +367,13 @@ function job.leave(source, jobName)
     if framework.name == 'nd' then
         -- ND removes a group by name rather than by writing a sentinel rank, and clears the active
         -- job pointer itself when the group being dropped is the active one.
-        local p = player_mod.get(source)
+        local p = playerMod.get(source)
         if not p or type(p.removeGroup) ~= 'function' then return false end
         local ok, res = pcall(p.removeGroup, jobName)
         return ok and res ~= nil
     end
     if framework.name ~= 'qbx' then return false end
-    local p = player_mod.get(source)
+    local p = playerMod.get(source)
     local cid = p and p.PlayerData and p.PlayerData.citizenid
     if not cid then return false end
     local ok = pcall(function() exports.qbx_core:RemovePlayerFromJob(cid, jobName) end)

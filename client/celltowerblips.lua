@@ -32,7 +32,7 @@ local function drawTowerBlips()
             SetBlipScale(marker, tonumber(blipCfg.Scale) or 0.8)
             SetBlipAsShortRange(marker, true)
             BeginTextCommandSetBlipName('STRING')
-            AddTextComponentString(tostring(blipCfg.Label or 'Cell Tower'))
+            AddTextComponentSubstringPlayerName(tostring(blipCfg.Label or 'Cell Tower'))
             EndTextCommandSetBlipName(marker)
             created[#created + 1] = marker
         end

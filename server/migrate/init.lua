@@ -32,7 +32,7 @@ end
 
 ---Preview: what the chosen source has, what already landed, and how big the job is. Writes nothing.
 ---A nil source falls back to whichever import source this database actually carries.
-reg('migrateScan', function(_src, payload)
+reg('migrateScan', function(_, payload)
     local sourceKey = type(payload) == 'table' and payload.source or nil
     local ok, res = pcall(runner.scan, sourceKey)
     if not ok then return util.fail('migrate.scanFailed', 'Scan failed: {error}', { error = tostring(res) }) end

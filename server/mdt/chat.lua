@@ -48,13 +48,13 @@ local function channelOf(department)
 end
 
 ---The traffic the caller's department channel still holds, oldest first.
-chat.history = access.gated('chat.view', function(_src, _payload, me)
+chat.history = access.gated('chat.view', function(_, _, me)
     return util.ok({ messages = channelOf(me.job) })
 end)
 
 ---Transmits on the caller's department channel. The byline is stamped from the caller's identity,
 ---never from the payload, and only that department's terminals are pushed to.
-chat.send = access.gated('chat.send', function(_src, payload, me)
+chat.send = access.gated('chat.send', function(_, payload, me)
     local body = util.limitedString(payload.body, MAX_LENGTH)
     if not body then return util.fail('mdt.writeSomethingFirst', 'Write something first') end
     if not util.rateLimit(me.citizenid, 'mdt:chat:send', RATE_WINDOW, RATE_MAX) then

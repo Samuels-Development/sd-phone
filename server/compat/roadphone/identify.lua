@@ -125,7 +125,7 @@ end)
 ---AssignPhoneNumberToItem(source, itemName, slot): RoadPhone's multi-return (success, phoneNumber).
 ---sd-phone mints a number for the acting phone itself, so this reports the number that phone
 ---already carries rather than writing one onto an inventory slot.
-registerExport('AssignPhoneNumberToItem', function(source, _itemName, _slot)
+registerExport('AssignPhoneNumberToItem', function(source)
     local src = shim.source(source)
     if not src then return false, nil end
     warnOnce('AssignPhoneNumberToItem', ('AssignPhoneNumberToItem cannot write a number onto an inventory slot in sd-phone (called by %s); the acting phone\'s own number was returned instead'):format(GetInvokingResource() or 'unknown'))

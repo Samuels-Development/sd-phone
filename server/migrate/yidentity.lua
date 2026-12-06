@@ -20,10 +20,10 @@ end
 ---`holders` is authoritative for ownership. `settings.citizen_id` is a weaker second hint used only
 ---for a device holders has no row for, because YSeries writes it on setup and never clears it when
 ---a phone changes hands, so trusting it first would attribute a stolen phone to its old owner.
----@param cfg table config.Migrate
+---@param _ table config.Migrate
 ---@param framework table framework detection
 ---@return { imeiToCid: table<string, string>, cidToImei: table<string, string>, imeiToNumber: table<string, string>, numberToCid: table<string, string>, cids: string[], pins: table<string, string>, stats: table }
-function yidentity.build(cfg, framework)
+function yidentity.build(_, framework)
     local roster = store.loadRoster(framework.name)
     local known = roster.cids or {}
 

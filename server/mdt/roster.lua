@@ -256,7 +256,7 @@ roster.list = access.gated('roster.view', function(src, payload, me)
 end)
 
 ---Sets another officer's callsign. The unique index on the column is what actually enforces it.
-roster.setCallsign = access.audited('roster.callsign', function(_src, payload, me)
+roster.setCallsign = access.audited('roster.callsign', function(_, payload, me)
     local member, refusal = memberOf(me, payload.citizenid)
     if not member then return refusal end
 
@@ -276,7 +276,7 @@ roster.setCallsign = access.audited('roster.callsign', function(_src, payload, m
 end)
 
 ---Sets another officer's radio channel.
-roster.setRadio = access.audited('roster.radio', function(_src, payload, me)
+roster.setRadio = access.audited('roster.radio', function(_, payload, me)
     local member, refusal = memberOf(me, payload.citizenid)
     if not member then return refusal end
 
@@ -347,7 +347,7 @@ end)
 
 ---Resolves an officer's live server id so the caller can page them. A nil source means they are
 ---not on the air.
-roster.page = access.gated('roster.view', function(_src, payload, me)
+roster.page = access.gated('roster.view', function(_, payload, me)
     local member, refusal = memberOf(me, payload.citizenid)
     if not member then return refusal end
 

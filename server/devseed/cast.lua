@@ -106,9 +106,10 @@ end
 ---@return integer removed accounts deleted
 function cast.clear()
     local removed = 0
+    local ACCOUNT_APPS <const> = { 'photogram', 'vibez', 'cherry', 'birdy' }
     for i = 1, #cast.members do
         local member = cast.members[i]
-        for _, app in ipairs({ 'photogram', 'vibez', 'cherry', 'birdy' }) do
+        for _, app in ipairs(ACCOUNT_APPS) do
             local acc = acctStore.getAccount(app, member.handle)
             if acc then
                 acctStore.deleteAccount(acc.id)

@@ -112,7 +112,7 @@ end)
 
 ---React -> Lua: what the player is driving right now, so the race setup screen can show the class
 ---they would enter on. Display only; the server still resolves the class it acts on.
-RegisterNUICallback('sd-phone:racing:vehicle', function(_payload, cb)
+RegisterNUICallback('sd-phone:racing:vehicle', function(_, cb)
     cb({
         success = true,
         data = {
@@ -136,13 +136,13 @@ RegisterNUICallback('sd-phone:racing:setHud', function(payload, cb)
 end)
 
 ---HUD -> Lua: countdown tick. The overlay owns the timing, the game owns the sound.
-RegisterNUICallback('sd-phone:racing:hud:beep', function(_payload, cb)
+RegisterNUICallback('sd-phone:racing:hud:beep', function(_, cb)
     PlaySoundFrontend(-1, 'Beep_Red', 'DLC_HEIST_HACKING_SNAKE_SOUNDS', true)
     cb({ success = true })
 end)
 
 ---HUD -> Lua: the green light.
-RegisterNUICallback('sd-phone:racing:hud:go', function(_payload, cb)
+RegisterNUICallback('sd-phone:racing:hud:go', function(_, cb)
     PlaySoundFrontend(-1, 'Beep_Green', 'DLC_HEIST_HACKING_SNAKE_SOUNDS', true)
     cb({ success = true })
 end)

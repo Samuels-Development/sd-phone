@@ -68,8 +68,9 @@ if SYNC then
         remember(citizenid, number)
     end)
 
-    util.onCleanup(function(_src, cid)
-        local hit = cid and numberOf[cid]
+    util.onCleanup(function(_, cid)
+        if not cid then return end
+        local hit = numberOf[cid]
         if not hit then return end
         if hit.number and ownerOf[hit.number] == cid then ownerOf[hit.number] = nil end
         numberOf[cid] = nil
@@ -106,7 +107,7 @@ end)
 
 ---HasPhoneItem(source, number?): whether the player owns any configured phone item, answered by
 ---the first-party hasPhone export. The per-number refinement is ignored.
-registerLbExport('HasPhoneItem', function(source, _phoneNumber)
+registerLbExport('HasPhoneItem', function(source)
     if type(source) ~= 'number' then return false end
     return sd:hasPhone(source) ~= nil
 end)
