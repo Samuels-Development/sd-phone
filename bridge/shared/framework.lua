@@ -4,7 +4,7 @@
 ---ox_core and ND, which share nothing with them - never use it as a stand-in for "not ESX".
 ---@field core any Live core object (QBCore's, or the ESX shared object). Nil on QBox, ox_core and
 ---ND, none of which has one: everything they need is a discrete export.
----@field aicore boolean True when AI Core (ai-core) answers as qbx_core. Its Qbox bridge carries
+---@field aicore? boolean True when AI Core (ai-core) answers as qbx_core. Its Qbox bridge carries
 ---the qbx path; bridges branch on this only where AI Core's own API is needed.
 
 ---Detects the running player framework and returns a populated FrameworkInfo, or nil when no

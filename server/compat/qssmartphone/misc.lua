@@ -34,10 +34,9 @@ end
 ---useSimCard(event, item, inventory, slot): the ox_inventory item-use export for the SIM item, which
 ---opens the SIM tray of the PHONE the player carries. Only meaningful while unique phones are on.
 ---@param event string|nil ox_inventory hook name; nil when a caller invokes the export directly
----@param item any the sim_card item being used
+---@param _ any the sim_card item being used
 ---@param inventory any the using player's inventory, or their server id
----@param slot any the SIM ITEM's own slot, which is never the phone's and is not forwarded
-registerExport('useSimCard', function(event, item, inventory, slot)
+registerExport('useSimCard', function(event, _, inventory)
     if event ~= 'usingItem' and event ~= nil then return end
 
     local src = sourceOf(inventory)

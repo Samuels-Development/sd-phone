@@ -3,7 +3,7 @@ local framework   = require 'bridge.shared.framework'
 ---@type table Inventory resource detection (bridge.shared.inventory_id): first-started candidate.
 local inventoryId = require 'bridge.shared.inventory_id'
 ---@type table Player bridge (bridge.server.player): framework-native player object resolution.
-local player_mod  = require 'bridge.server.player'
+local playerMod  = require 'bridge.server.player'
 
 ---@type table Inventory module; the table returned at end of file. Server-side inventory
 ---operations dispatcher, bound once at module load to the detected inventory resource. `system`
@@ -82,7 +82,7 @@ local function chooseAdd()
 
     if framework.name == 'esx' then
         return function(src, item, count, metadata)
-            local p = player_mod.get(src)
+            local p = playerMod.get(src)
             if not p then return false end
             p.addInventoryItem(item, count, metadata)
             return true
@@ -90,7 +90,7 @@ local function chooseAdd()
     end
     if framework.qb then
         return function(src, item, count, metadata)
-            local p = player_mod.get(src)
+            local p = playerMod.get(src)
             if not p then return false end
             return p.Functions.AddItem(item, count, nil, metadata)
         end
@@ -128,14 +128,14 @@ local function chooseCount()
 
     if framework.name == 'esx' then
         return function(src, item)
-            local p = player_mod.get(src); if not p then return 0 end
+            local p = playerMod.get(src); if not p then return 0 end
             local data = p.getInventoryItem(item)
             return data and (data.count or data.amount) or 0
         end
     end
     if framework.qb then
         return function(src, item)
-            local p = player_mod.get(src); if not p then return 0 end
+            local p = playerMod.get(src); if not p then return 0 end
             local data = p.Functions.GetItemByName(item)
             return data and (data.amount or data.count) or 0
         end
@@ -151,7 +151,7 @@ inventory.count = chooseCount()
 ---@param src number player server id
 ---@return table<any, any>|nil items
 local function qbItems(src)
-    local p = player_mod.get(src)
+    local p = playerMod.get(src)
     local items = p and p.PlayerData and p.PlayerData.items
     return type(items) == 'table' and items or nil
 end
@@ -212,7 +212,7 @@ local function chooseCountMany()
     end
     if active == CD then
         return function(src, names)
-            local cid = player_mod.getRealIdentifier(src)
+            local cid = playerMod.getRealIdentifier(src)
             if not cid then return tally(nil, names) end
             return tally(exports[CD]:GetInventory(cid, src), names)
         end
@@ -222,7 +222,7 @@ local function chooseCountMany()
 
     if framework.name == 'esx' then
         return function(src, names)
-            local p = player_mod.get(src)
+            local p = playerMod.get(src)
             return tally(p and p.getInventory() or nil, names)
         end
     end
@@ -285,7 +285,7 @@ local function chooseRemove()
 
     if framework.name == 'esx' then
         return function(src, item, count, metadata)
-            local p = player_mod.get(src); if not p then return false end
+            local p = playerMod.get(src); if not p then return false end
             local data = p.getInventoryItem(item)
             local held = data and (data.count or data.amount) or 0
             if held < (tonumber(count) or 0) then return false end
@@ -294,8 +294,8 @@ local function chooseRemove()
         end
     end
     if framework.qb then
-        return function(src, item, count, _metadata)
-            local p = player_mod.get(src); if not p then return false end
+        return function(src, item, count)
+            local p = playerMod.get(src); if not p then return false end
             return p.Functions.RemoveItem(item, count)
         end
     end
@@ -342,7 +342,7 @@ local function chooseCanCarry()
 
     if framework.name == 'esx' then
         return function(src, item, count)
-            local p = player_mod.get(src); if not p then return false end
+            local p = playerMod.get(src); if not p then return false end
             local current = p.getInventoryItem(item)
             if not current then return false end
             local maxW = p.getMaxWeight()
@@ -352,7 +352,7 @@ local function chooseCanCarry()
     end
     if framework.qb then
         return function(src, item, count, slot)
-            local p = player_mod.get(src); if not p then return false end
+            local p = playerMod.get(src); if not p then return false end
             return p.Functions.CanAddItem(item, count, slot)
         end
     end
@@ -601,7 +601,7 @@ local SLOT_BACKENDS = {
             return slotEntry(row.slot or slot, row.name, row.amount or row.count, row.info)
         end,
         setMetadata = function(src, slot, metadata)
-            local p = player_mod.get(src)
+            local p = playerMod.get(src)
             local items = p and p.PlayerData and p.PlayerData.items
             local row = items and items[slot]
             if not row then return false end
@@ -616,7 +616,7 @@ local SLOT_BACKENDS = {
             return ok
         end,
         removeFromSlot = function(src, item, slot, count)
-            local p = player_mod.get(src)
+            local p = playerMod.get(src)
             if not p then return false end
             local ok, res = pcall(function() return p.Functions.RemoveItem(item, count or 1, slot) end)
             return ok and res ~= false
@@ -796,7 +796,7 @@ SLOT_BACKENDS[TG] = {
 SLOT_BACKENDS[CD] = {
     search = function(src, item)
         local out = {}
-        local cid = player_mod.getRealIdentifier(src)
+        local cid = playerMod.getRealIdentifier(src)
         if not cid then return out end
         local items = exports[CD]:GetInventory(cid, src)
         if type(items) ~= 'table' then return out end

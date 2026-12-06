@@ -459,7 +459,7 @@ end)
 
 ---Public lobbies (for one game) with an open seat - the browse list. Read-only; exposes only
 ---host name, member count and wager.
-lib.callback.register('sd-phone:server:games:lobbies', function(_src, payload)
+lib.callback.register('sd-phone:server:games:lobbies', function(_, payload)
     payload = type(payload) == 'table' and payload or {}
     local list = {}
     for _, lb in pairs(lobbies) do
@@ -881,7 +881,7 @@ lib.callback.register('sd-phone:server:games:record', function(src, payload)
 end)
 
 ---Global leaderboards for a game. Read-only; exposes only display names and counts.
-lib.callback.register('sd-phone:server:games:leaderboard', function(_src, payload)
+lib.callback.register('sd-phone:server:games:leaderboard', function(_, payload)
     payload = type(payload) == 'table' and payload or {}
     return ok(stats.leaderboard(payload.game))
 end)
@@ -898,7 +898,7 @@ lib.callback.register('sd-phone:server:games:submitScore', function(src, payload
 end)
 
 ---Global high-score board for a game. Read-only; exposes only display names and scores.
-lib.callback.register('sd-phone:server:games:scoreboard', function(_src, payload)
+lib.callback.register('sd-phone:server:games:scoreboard', function(_, payload)
     payload = type(payload) == 'table' and payload or {}
     return ok(stats.scoreboard(payload.game))
 end)

@@ -9,7 +9,7 @@ local registerExport, stubExport = shim.registerExport, shim.stubExport
 
 ---@type table<number, string|nil> gksphone verified level -> sd-phone badge type. 0 clears the
 ---badge, 1 is the blue check, and 2 is gksphone's squawk-only yellow, which sd-phone draws in gold.
-local BADGES = { [1] = 'blue', [2] = 'gold' }
+local BADGES = { 'blue', 'gold' }
 
 ---ToggleVerified(app, username, verified): sets a social verified badge. `app` is 'squawk' (Birdy on
 ---sd-phone) or 'snapgram'; only Birdy has a badge writer, so a snapgram call reports false rather

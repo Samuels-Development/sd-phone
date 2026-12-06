@@ -229,7 +229,7 @@ if config.Phone.PropVisibleToOthers then
         return tonumber(bagName:match('player:(%d+)'))
     end
 
-    AddStateBagChangeHandler('sdPhone', nil, function(bagName, _key, value)
+    AddStateBagChangeHandler('sdPhone', nil, function(bagName, _, value)
         local source = bagOwner(bagName)
         if not source or source == cache.serverId then return end
         remoteprops.set(source, value)

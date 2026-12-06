@@ -1064,9 +1064,9 @@ weatherBridge.onChange(function()
 end)
 
 ---Returns a weather + world-time snapshot for the Weather app on mount.
----@param _data table|nil unused payload
+---@param _ table|nil unused payload
 ---@param cb fun(result: table) NUI response (weather snapshot)
-RegisterNUICallback('sd-phone:weather:get', function(_data, cb)
+RegisterNUICallback('sd-phone:weather:get', function(_, cb)
     cb(weatherBridge.read())
 end)
 
@@ -1451,14 +1451,14 @@ RegisterNetEvent('sd-phone:client:rehydrate', pushCharacterLoaded)
 ---(closed-shell frame colour before the first open). On a fresh join this fires before any
 ---character exists - the server ignores the SIM request then, and the real load event follows.
 AddEventHandler('onClientResourceStart', function(resource)
-    if resource ~= GetCurrentResourceName() then return end
+    if resource ~= cache.resource then return end
     SetTimeout(5000, pushCharacterLoaded)
 end)
 
 ---Resource-stop cleanup: releases NUI focus, deletes props, and stops the hold anim.
 ---@param resource string name of the resource that stopped
 AddEventHandler('onResourceStop', function(resource)
-    if resource ~= GetCurrentResourceName() then return end
+    if resource ~= cache.resource then return end
     if phoneState.open then SetNuiFocus(false, false) end
     pose.stop()
     remoteprops.clear()

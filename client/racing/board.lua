@@ -294,7 +294,7 @@ local function drawLoop()
                 if entry and distance <= SHOW_DIST then
                     wait = 0
                     local start = entry.start
-                    local on, sx, sy = World3dToScreen2d(start.x + 0.0, start.y + 0.0, (start.z or 0.0) + 1.4)
+                    local on, sx, sy = GetScreenCoordFromWorldCoord(start.x + 0.0, start.y + 0.0, (start.z or 0.0) + 1.4)
 
                     local sig = ('%s|%s|%s|%s|%s'):format(
                         tostring(entry.id), tostring(entry.registered), tostring(entry.maxRacers),

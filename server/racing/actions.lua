@@ -800,7 +800,8 @@ end
 ---@param refusal table|nil refusal envelope from validateTrack
 ---@return string|nil reason
 local function filled(refusal)
-    local message = refusal and refusal.message
+    if not refusal then return nil end
+    local message = refusal.message
     if not message then return nil end
     local vars = refusal.messageVars
     if not vars then return message end

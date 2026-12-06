@@ -17,13 +17,13 @@ registerLbExport('FormatNumber', function(number)
 end)
 
 ---ContainsBlacklistedWord(source, text): always false; sd-phone has no word blacklist.
-registerLbExport('ContainsBlacklistedWord', function(_source, _text)
+registerLbExport('ContainsBlacklistedWord', function()
     return false
 end)
 
 ---AddTransaction(phoneNumber, amount, company, logo?): appends a log-only Wallet row for the
 ---number's owner via actions.addExternal; `amount` is signed, incoming amounts notify, the logo drops.
-registerLbExport('AddTransaction', function(phoneNumber, amount, company, logo)
+registerLbExport('AddTransaction', function(phoneNumber, amount, company)
     local cid = settings.getCitizenByNumber(phoneNumber)
     if not cid then return false end
     local n = tonumber(amount)

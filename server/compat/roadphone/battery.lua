@@ -29,7 +29,7 @@ end)
 ---setBatteryLevel(source, level): RoadPhone answers with the level after clamping. sd-phone's
 ---battery is a display counter the client drains while the phone is open, with nothing durable
 ---behind it, so the request is reported back clamped and the phone keeps its own reading.
-registerExport('setBatteryLevel', function(_source, requested)
+registerExport('setBatteryLevel', function(_, requested)
     warnOnce('setBatteryLevel', ('setBatteryLevel cannot write a charge (called by %s); sd-phone\'s battery is a cosmetic drain counter, so the clamped request was echoed and the phone kept its own reading'):format(GetInvokingResource() or 'unknown'))
     return math.max(0, math.min(100, math.floor(tonumber(requested) or 0)))
 end)

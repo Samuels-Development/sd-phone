@@ -6,7 +6,7 @@ local notify = require 'bridge.client.notify'
 require 'bridge.client.housing'
 
 ---Lists the caller's owned properties via the server homes callback.
-RegisterNUICallback('sd-phone:homes:list', function(_payload, cb)
+RegisterNUICallback('sd-phone:homes:list', function(_, cb)
     cb(lib.callback.await('sd-phone:server:homes:list', false) or { success = false, data = {} })
 end)
 

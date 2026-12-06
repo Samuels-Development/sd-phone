@@ -178,7 +178,7 @@ end)
 
 ---AddRecentCall(toNumber, phoneImei, callType, anonymousCall): writes a call-history row for the
 ---IMEI's owner. `callType` is one of outgoing, incoming, missed; anything else counts as outgoing.
-registerExport('AddRecentCall', function(toNumber, phoneImei, callType, _anonymousCall)
+registerExport('AddRecentCall', function(toNumber, phoneImei, callType)
     local identity = (type(phoneImei) == 'string' and phoneImei ~= '') and phoneImei or nil
     local number = shim.digits(toNumber)
     if not identity or not number then return nil end

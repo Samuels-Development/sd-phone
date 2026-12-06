@@ -72,7 +72,7 @@ end
 
 ---React -> Lua: the player's vehicle list. Forwards to the server callback, enriches each row
 ---(pcall'd per row), and attaches the image toggle flags plus valet availability.
-RegisterNUICallback('sd-phone:garages:list', function(_payload, cb)
+RegisterNUICallback('sd-phone:garages:list', function(_, cb)
     local result = lib.callback.await('sd-phone:server:garages:list', false)
     if not result then result = { success = false, message = 'No response from server', data = {} } end
     if result.success and type(result.data) == 'table' then

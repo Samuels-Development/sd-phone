@@ -4,14 +4,10 @@ local config    = require 'configs.config'
 local util      = require 'server.util'
 ---@type table MDT access layer: configured departments, identities and permissions.
 local access    = require 'server.mdt.access'
----@type table MDT persistence: profiles and names.
-local store     = require 'server.mdt.store'
 ---@type table Framework player bridge: online identifier resolution.
 local player    = require 'bridge.server.player'
 ---@type table MDT persons and vehicles.
 local records   = require 'server.mdt.records'
----@type table MDT firearms registry.
-local weapons   = require 'server.mdt.weapons'
 ---@type table MDT reports and cases.
 local paperwork = require 'server.mdt.paperwork'
 ---@type table MDT warrants.

@@ -11,7 +11,7 @@ local B64 = {}
 do
     local alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
     for i = 1, #alphabet do B64[alphabet:sub(i, i)] = i - 1 end
-    B64['-'], B64['_'] = 62, 63
+    B64['-'], B64._ = 62, 63
 end
 
 ---@type integer Bytes read from the head of the payload; enough for every signature below.

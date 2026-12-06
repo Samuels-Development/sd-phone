@@ -23,7 +23,7 @@ local isTruthy = util.truthy
 ---pass the same stale count; this counter is claimed with no yield between read and increment.
 local alarmCount = {}
 
-util.onCleanup(function(_src, cid) if cid then alarmCount[cid] = nil end end)
+util.onCleanup(function(_, cid) if cid then alarmCount[cid] = nil end end)
 
 ---Every alarm the caller owns, ordered by time of day, with the TINYINT flags normalised to
 ---real booleans for the UI. Read-only.

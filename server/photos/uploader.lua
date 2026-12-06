@@ -92,7 +92,7 @@ local function uploadFivemanage(base64Image, filename, cb)
     })
 
 
-    PerformHttpRequest(UPLOAD_URL, function(status, responseBody, _headers)
+    PerformHttpRequest(UPLOAD_URL, function(status, responseBody)
 
         -- Each branch reports the same 'provider' code to the player, who can act on none of
         -- them, while the console line names the one that actually happened.

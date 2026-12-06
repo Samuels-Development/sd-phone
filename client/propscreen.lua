@@ -24,8 +24,7 @@
 local config = require 'configs.config'
 
 ---@type table
-local M = { active = false }
-function M.bind() end
+local M = { active = false, bind = function() end }
 
 -- Registered before the early return below so the export exists (returning false) even when the option is off.
 ---@return boolean whether the phone is currently shown on the prop
@@ -50,7 +49,7 @@ local RES <const> = GetCurrentResourceName()
 local function screenPixels()
     local w, h = cfg.Width or 540, cfg.Height or 1174
     if cfg.AutoResolution == false or cfg.Camera == false then return math.floor(w), math.floor(h) end
-    local _, monitor = GetActiveScreenResolution()
+    local _, monitor = GetActualScreenResolution()
     local tall = (cfg.ScreenSize or vec2(0.07336, 0.1584)).y
     local share = tall / (2.0 * (cfg.CamDistance or 0.28) * math.tan(math.rad((cfg.CamFov or 40.0) / 2.0)))
     local height = math.max(640, math.min(1800, math.floor(monitor * share + 0.5)))
@@ -375,15 +374,15 @@ local TOUCH_TXD <const>, TOUCH_TEX <const> = 'sd_phone_touch', 'ring'
 ---Paints the pointer ring into a texture of its own: a white ring with a faint white fill, on a soft
 ---dark halo that keeps it readable over a white page. Painted here so the phone ships no picture for it.
 local function paintTouch()
-    local size <const> = 64
-    local texture = CreateRuntimeTexture(CreateRuntimeTxd(TOUCH_TXD), TOUCH_TEX, size, size)
-    local mid <const>, outer <const>, inner <const> = (size - 1) / 2, 23.0, 18.5
-    for y = 0, size - 1 do
-        for x = 0, size - 1 do
+    local SIZE <const> = 64
+    local texture = CreateRuntimeTexture(CreateRuntimeTxd(TOUCH_TXD), TOUCH_TEX, SIZE, SIZE)
+    local mid <const>, OUTER <const>, INNER <const> = (SIZE - 1) / 2, 23.0, 18.5
+    for y = 0, SIZE - 1 do
+        for x = 0, SIZE - 1 do
             local r = math.sqrt((x - mid) ^ 2 + (y - mid) ^ 2)
-            local ring = math.max(0.0, math.min(1.0, outer - r + 0.5)) * math.max(0.0, math.min(1.0, r - inner + 0.5))
-            local fill = r < inner and 0.26 or 0.0
-            local halo = r > outer and math.max(0.0, 1.0 - (r - outer) / 8.0) ^ 2 * 0.42 or 0.0
+            local ring = math.max(0.0, math.min(1.0, OUTER - r + 0.5)) * math.max(0.0, math.min(1.0, r - INNER + 0.5))
+            local fill = r < INNER and 0.26 or 0.0
+            local halo = r > OUTER and math.max(0.0, 1.0 - (r - OUTER) / 8.0) ^ 2 * 0.42 or 0.0
             local white = math.max(ring, fill)
             local alpha = math.max(white, halo)
             local shade = alpha > 0 and math.floor(255 * white / alpha + 0.5) or 255
@@ -431,7 +430,7 @@ local function pointer()
         reported.pressed, reported.released, reported.wheel, reported.back = false, false, 0, false
         return reported.x, reported.y, pressed, released, wheel, back
     end
-    SetMouseCursorActiveThisFrame()
+    SetMouseCursorThisFrame()
     local wheel = (IsDisabledControlJustPressed(0, 241) and 1 or 0) - (IsDisabledControlJustPressed(0, 242) and 1 or 0)
     return GetDisabledControlNormal(0, 239), GetDisabledControlNormal(0, 240),
         IsDisabledControlJustPressed(0, 24), IsDisabledControlJustReleased(0, 24), wheel,
@@ -452,7 +451,7 @@ local function inputLoop(seq)
                     local u, v = quadToUv(q, mx, my)
                     if u then
                         local inside = u >= 0 and u <= 1 and v >= 0 and v <= 1
-                        SetMouseCursorVisibleInMenus(not inside)
+                        SetMouseCursorVisible(not inside)
                         if inside or typing then drawTouch(mx, my, down) end
                         local px = math.floor(math.min(math.max(u, 0), 1) * (W - 1) + 0.5)
                         local py = math.floor(math.min(math.max(v, 0), 1) * (H - 1) + 0.5)
@@ -491,7 +490,7 @@ local function inputLoop(seq)
             Wait(0)
         end
         if down and dui then SendDuiMouseUp(dui, 'left') end
-        SetMouseCursorVisibleInMenus(true)
+        SetMouseCursorVisible(true)
         setTyping(false)
     end)
 end

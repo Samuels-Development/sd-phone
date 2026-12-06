@@ -181,7 +181,7 @@ shim.registerLbExport('AddDispatch', function(options)
 end)
 
 ---UpdateDispatch(id, options): the board has no in-place edit; warns once and returns false.
-shim.registerLbExport('UpdateDispatch', function(_id, _options)
+shim.registerLbExport('UpdateDispatch', function()
     shim.warnOnce('UpdateDispatch', ('UpdateDispatch is not supported (called by %s), returned false'):format(GetInvokingResource() or 'unknown'))
     return false
 end)

@@ -20,19 +20,19 @@ local function move(identity, symbol, delta)
     local held = store.getHolding(identity, symbol)
     local quantity = held and tonumber(held.quantity) or 0
     local basis = held and tonumber(held.avg_cost) or 0
-    local next_ = quantity + delta
+    local nextQuantity = quantity + delta
 
-    if next_ < 0 then return false end
-    if next_ == 0 then
+    if nextQuantity < 0 then return false end
+    if nextQuantity == 0 then
         store.deleteHolding(identity, symbol)
         return true
     end
 
     if delta > 0 then
         local price = engine.priceOf(symbol) or basis
-        basis = ((quantity * basis) + (delta * price)) / next_
+        basis = ((quantity * basis) + (delta * price)) / nextQuantity
     end
-    store.upsertHolding(identity, symbol, next_, basis)
+    store.upsertHolding(identity, symbol, nextQuantity, basis)
     return true
 end
 

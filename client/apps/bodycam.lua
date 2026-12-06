@@ -334,7 +334,7 @@ local function copyAppearance(from, to)
 
     -- An officer stood holding a rifle should not be replaced by one standing empty-handed.
     local weapon = GetSelectedPedWeapon(from)
-    if weapon and weapon ~= `WEAPON_UNARMED` then
+    if weapon and weapon ~= joaat('WEAPON_UNARMED') then
         GiveWeaponToPed(to, weapon, 0, false, true)
     end
 end
@@ -578,6 +578,7 @@ local function startControl()
     controlling = true
 
     CreateThread(function()
+        local noData = {}
         while controlling and active do
             DisableControlAction(0, 24, true)  -- Attack
             DisableControlAction(0, 25, true)  -- Aim
@@ -589,7 +590,7 @@ local function startControl()
             -- 45 is R. Recording is toggled on a game control rather than a button because the
             -- phone has given up input focus for as long as the camera is up.
             if RECORDABLE and IsDisabledControlJustPressed(0, 45) then
-                SendNUIMessage({ action = 'sd-phone:mdt:bodycam:record', data = {} })
+                SendNUIMessage({ action = 'sd-phone:mdt:bodycam:record', data = noData })
             end
 
             -- 177 is BACKSPACE/CANCEL, 202 the pad's equivalent. The phone has no input focus

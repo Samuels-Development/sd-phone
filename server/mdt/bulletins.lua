@@ -78,13 +78,13 @@ local function broadcast()
 end
 
 ---The department's bulletin board.
-bulletins.list = access.gated('bulletins.view', function(_src, _payload, me)
+bulletins.list = access.gated('bulletins.view', function(_, _, me)
     return util.ok({ rows = board(me.job) })
 end)
 
 ---Posts a notice, or edits one when `id` is set. The byline, callsign and department are stamped
 ---server-side on first insert only.
-bulletins.save = access.audited('bulletins.manage', function(_src, payload, me)
+bulletins.save = access.audited('bulletins.manage', function(_, payload, me)
     local title = util.limitedString(payload.title, MAX_TITLE)
     if not title then return util.fail('mdt.giveBulletinTitle', 'Give the bulletin a title') end
     local body = util.limitedString(payload.body, MAX_BODY)
@@ -127,7 +127,7 @@ bulletins.save = access.audited('bulletins.manage', function(_src, payload, me)
 end)
 
 ---Takes a notice off the board.
-bulletins.delete = access.audited('bulletins.manage', function(_src, payload, me)
+bulletins.delete = access.audited('bulletins.manage', function(_, payload, me)
     local id = bulletinId(payload.id)
     if not id then return util.fail('mdt.bulletinNotFound', 'Bulletin not found') end
 

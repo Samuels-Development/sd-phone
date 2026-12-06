@@ -872,10 +872,10 @@ function actions.sync(src)
     local cid = player.getIdentifier(src)
     if not cid then return fail('ryde.couldNotResolveCharacter', 'Could not resolve your character.') end
     local acc    = account(src)
-    local rider  = riderActivePayload(cid)
+    local riderTrip = riderActivePayload(cid)
     local driver = acc and driverActivePayload(acc.username) or nil
     local lastEnded
-    if not rider then
+    if not riderTrip then
         local row = store.latestRiderRide(cid)
         if row then lastEnded = { id = row.id, status = row.status, fare = tonumber(row.fare) or 0 } end
     end
@@ -884,7 +884,7 @@ function actions.sync(src)
         board = {}
         for _, r in pairs(requests) do board[#board + 1] = publicRequest(r) end
     end
-    return ok({ rider = rider, driver = driver, lastEnded = lastEnded, requests = board })
+    return ok({ rider = riderTrip, driver = driver, lastEnded = lastEnded, requests = board })
 end
 
 ---Starts/stops the live peer-location stream while the caller looks at a trip map; only the

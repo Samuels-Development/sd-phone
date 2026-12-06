@@ -229,7 +229,7 @@ end
 ---Pulls a track's gates and normalises them to the nine-number rows the engine reads. Both shapes
 ---the route callback can answer with are accepted: the map reads named fields off each point, the
 ---engine reads them positionally, and one callback serves both.
----@param trackId integer
+---@param trackId integer|string
 ---@return number[][] points ordered { midX, midY, midZ, aX, aY, aZ, bX, bY, bZ } rows
 local function fetchRoute(trackId)
     local res = lib.callback.await('sd-phone:server:racing:trackRoute', false, { trackId = trackId })

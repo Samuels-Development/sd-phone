@@ -174,7 +174,7 @@ end)
 ---FRAME COLOUR of the phone last opened rather than on an item name, so the argument is ignored. A
 ---props pack with the tint palette has one model per finish, which the caller gets uncoloured (the
 ---palette's first row, black) unless it puts the colour's row on it itself.
-registerExport('getPhoneProp', function(_itemName)
+registerExport('getPhoneProp', function()
     local prefix = config.Phone.PropPrefix or 'sd_phone_'
     local tint = PHONE_TINTS[frameColor]
     if tint and IsModelInCdimage(joaat(prefix .. tint.finish)) then return prefix .. tint.finish end
@@ -518,7 +518,7 @@ end)
 
 ---roadphone:client:addContact(firstname, lastname, number, picture, note, mail, company): saves a
 ---contact through the phone's own validated add path.
-eventCookies[#eventCookies + 1] = RegisterNetEvent('roadphone:client:addContact', function(firstname, lastname, number, picture, _note, mail)
+eventCookies[#eventCookies + 1] = RegisterNetEvent('roadphone:client:addContact', function(firstname, lastname, number, picture, _, mail)
     local name = ('%s %s'):format(firstname or '', lastname or '')
     ask('sd-phone:server:contacts:add', {
         name   = (name:gsub('^%s+', ''):gsub('%s+$', '')),

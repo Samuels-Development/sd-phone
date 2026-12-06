@@ -507,11 +507,11 @@ end
 
 ---Opens a lobby on a specific track with the caller's own settings. The host is NOT seated: like
 ---everyone else they join, and pay, from the race card.
----@param src integer player server id
+---@param _ integer player server id
 ---@param cid string citizenid
 ---@param payload table { trackId, delay, laps, phasing, phasingSeconds, buyIn, vehicleClass, camera }
 ---@return table envelope
-function racegen.host(src, cid, payload)
+function racegen.host(_, cid, payload)
     local trackId = tonumber(payload.trackId)
     if not util.finite(trackId) then return util.fail('racing.trackNoLongerAvailable', 'That track is no longer available') end
 

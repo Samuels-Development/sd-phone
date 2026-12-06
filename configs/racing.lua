@@ -178,7 +178,7 @@ return {
         --   { [1] = 1.0 }                                     winner takes all
         --   { [1] = 0.75, [2] = 0.15, [3] = 0.10 }            podium
         --   { [1] = 0.5, [2] = 0.25, [3] = 0.15, [4] = 0.10 } top four paid
-        PrizeSplit = { [1] = 0.75, [2] = 0.15, [3] = 0.10 },
+        PrizeSplit = { 0.75, 0.15, 0.10 },
     },
 
     -- Automatic race generation. Every interval the server builds a fresh batch of

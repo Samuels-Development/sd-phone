@@ -44,7 +44,7 @@ end
 
 ---The audit trail, newest first, scoped to the caller's own department and filtered by entity
 ---type, actor or action.
-logs.list = access.gated('logs.view', function(_src, payload, me)
+logs.list = access.gated('logs.view', function(_, payload, me)
     local where = { "(a.department = ? OR a.department = '')" }
     local params = { me.job }
 

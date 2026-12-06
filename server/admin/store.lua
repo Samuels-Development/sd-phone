@@ -1501,7 +1501,7 @@ function store.mediaWall(limit)
     local n = math.floor(tonumber(limit) or 40)
     local out = {}
 
-    local function pull(app, sql, shape)
+    local function pull(_, sql, shape)
         local okQuery, rows = pcall(MySQL.query.await, (sql):format(n))
         if not okQuery or not rows then return end
         for _, r in ipairs(rows) do shape(r) end

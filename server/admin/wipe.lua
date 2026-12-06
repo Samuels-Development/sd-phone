@@ -137,7 +137,7 @@ local function wipeCid(cid)
         rows = rows + del('DELETE FROM phone_service_messages WHERE staff_cid = ?', { cid })
     end
 
-    for _, pg in ipairs(usersFor['photogram'] or {}) do
+    for _, pg in ipairs(usersFor.photogram or {}) do
         del('DELETE FROM phone_photogram_comment_likes WHERE comment_id IN (SELECT id FROM phone_photogram_comments WHERE post_id IN (SELECT id FROM phone_photogram_posts WHERE author = ?))', { pg })
         del('DELETE FROM phone_photogram_likes    WHERE post_id  IN (SELECT id FROM phone_photogram_posts   WHERE author = ?)', { pg })
         del('DELETE FROM phone_photogram_saves    WHERE post_id  IN (SELECT id FROM phone_photogram_posts   WHERE author = ?)', { pg })
@@ -156,7 +156,7 @@ local function wipeCid(cid)
         rows = rows + del('DELETE FROM phone_photogram_profiles WHERE username = ?', { pg })
     end
 
-    for _, ch in ipairs(usersFor['cherry'] or {}) do
+    for _, ch in ipairs(usersFor.cherry or {}) do
         del('DELETE FROM phone_cherry_messages WHERE match_id IN (SELECT id FROM phone_cherry_matches WHERE a = ? OR b = ?)', { ch, ch })
         rows = rows + del('DELETE FROM phone_cherry_messages WHERE sender = ?', { ch })
         rows = rows + del('DELETE FROM phone_cherry_matches WHERE a = ? OR b = ?', { ch, ch })
@@ -165,7 +165,7 @@ local function wipeCid(cid)
         rows = rows + del('DELETE FROM phone_cherry_profiles WHERE username = ?', { ch })
     end
 
-    for _, vz in ipairs(usersFor['vibez'] or {}) do
+    for _, vz in ipairs(usersFor.vibez or {}) do
         del('DELETE FROM phone_vibez_comment_likes WHERE comment_id IN (SELECT id FROM phone_vibez_comments WHERE author = ? OR post_id IN (SELECT id FROM phone_vibez_posts WHERE author = ?))', { vz, vz })
         del('DELETE FROM phone_vibez_likes         WHERE post_id IN (SELECT id FROM phone_vibez_posts WHERE author = ?)', { vz })
         del('DELETE FROM phone_vibez_saves         WHERE post_id IN (SELECT id FROM phone_vibez_posts WHERE author = ?)', { vz })
@@ -211,7 +211,7 @@ local function wipeCid(cid)
         rows = rows + del("DELETE FROM phone_app_accounts WHERE app = 'birdy' AND username = ?", { h })
     end
 
-    for _, ry in ipairs(usersFor['ryde'] or {}) do
+    for _, ry in ipairs(usersFor.ryde or {}) do
         rows = rows + del('DELETE FROM phone_ryde_rides WHERE rider_username = ? OR driver_username = ?', { ry, ry })
         rows = rows + del('DELETE FROM phone_ryde_drivers WHERE username = ?', { ry })
     end

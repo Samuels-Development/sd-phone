@@ -103,10 +103,10 @@ end
 ---Player listing, paginated 20 at a time. With a query (>= 2 chars): offset-paged search across
 ---names, citizenids, phone numbers, handles and account usernames. Without one: the most
 ---recently active phones, keyset-paged - the Players page's default view.
----@param source number admin player server id
+---@param _ number admin player server id
 ---@param payload { q?: string, cursor?: string|number }|nil
 ---@return table envelope { players, nextCursor }
-function actions.search(source, payload)
+function actions.search(_, payload)
     local q = util.trim(payload and payload.q)
     if #q > 64 then q = q:sub(1, 64) end
 
@@ -174,10 +174,10 @@ function actions.search(source, payload)
 end
 
 ---One player's full phone overview for the detail page.
----@param source number admin player server id
+---@param _ number admin player server id
 ---@param payload { cid?: string }|nil
 ---@return table envelope
-function actions.overview(source, payload)
+function actions.overview(_, payload)
     local cid = cleanCid(payload and payload.cid)
     if not cid then return fail('admin.missingPlayer', 'Missing player') end
 
@@ -329,10 +329,10 @@ function actions.simLookup(source, payload)
 end
 
 ---SIM registry, paginated + searchable, with activator names and live holders. SIM mode only.
----@param source number admin player server id
+---@param _ number admin player server id
 ---@param payload { q?: string, cursor?: number }|nil
 ---@return table envelope { numbers, nextCursor }
-function actions.numbers(source, payload)
+function actions.numbers(_, payload)
     if not simState.active then return fail('admin.uniquePhonesNotEnabled', 'Unique phones are not enabled') end
     local q = util.trim(payload and payload.q)
     if #q > 64 then q = q:sub(1, 64) end
@@ -483,10 +483,10 @@ end
 
 ---Paginated Birdy posts: the global recent feed, optionally filtered by text, or one player's
 ---posts when cid is given. Author names are resolved for the "who posted this" column.
----@param source number admin player server id
+---@param _ number admin player server id
 ---@param payload { cursor?: string, q?: string, cid?: string }|nil
 ---@return table envelope { posts, nextCursor }
-function actions.birdyPosts(source, payload)
+function actions.birdyPosts(_, payload)
     local q = util.trim(payload and payload.q)
     if q == '' then q = nil end
     local cid = payload and cleanCid(payload.cid) or nil
@@ -549,10 +549,10 @@ end
 
 ---One page of an app's content for the per-app moderation pages (messages, darkchat,
 ---photogram, cherry, marketplace, pages). Author names resolve like everywhere else.
----@param source number admin player server id
+---@param _ number admin player server id
 ---@param payload { app?: string, cursor?: string, q?: string }|nil
 ---@return table envelope { items, nextCursor, deletable, threaded }
-function actions.content(source, payload)
+function actions.content(_, payload)
     local app = payload and payload.app
     local known, deletable, threaded = store.contentInfo(type(app) == 'string' and app or '')
     if not known then return fail('admin.unknownApp', 'Unknown app') end
@@ -577,10 +577,10 @@ end
 
 ---What one content row expands into: replies under a post, or the room and conversation lines
 ---around a message. Read-only; the same name resolution the list uses applies here too.
----@param source number admin player server id
+---@param _ number admin player server id
 ---@param payload { app?: string, id?: string }|nil
 ---@return table envelope { items, deletable }
-function actions.contentThread(source, payload)
+function actions.contentThread(_, payload)
     local app = payload and payload.app
     local known, _, threaded = store.contentInfo(type(app) == 'string' and app or '')
     if not known or not threaded then return fail('admin.contentHasNoThread', 'That content has no thread') end
@@ -647,10 +647,10 @@ function actions.contentDelete(source, payload)
 end
 
 ---One page of the recycle bin: what admins have deleted, and what can be put back.
----@param source number admin player server id
+---@param _ number admin player server id
 ---@param payload { cursor?: number }|nil
 ---@return table envelope { entries, nextCursor }
-function actions.bin(source, payload)
+function actions.bin(_, payload)
     local entries, nextCursor = bin.list(tonumber(payload and payload.cursor), PAGE)
 
     local cids = {}
@@ -687,10 +687,10 @@ end
 local FLAG_STATUS = { open = true, actioned = true, dismissed = true }
 
 ---One page of the watchlist queue, newest first, with player names attached.
----@param source number admin player server id
+---@param _ number admin player server id
 ---@param payload { status?: string, cursor?: number }|nil
 ---@return table envelope { flags, nextCursor, openCount }
-function actions.flags(source, payload)
+function actions.flags(_, payload)
     local status = payload and payload.status
     if status == 'all' or not FLAG_STATUS[status] then status = nil end
 
@@ -740,10 +740,10 @@ function actions.flagResolve(source, payload)
 end
 
 ---One player's messages, read-only, paginated.
----@param source number admin player server id
+---@param _ number admin player server id
 ---@param payload { cid?: string, cursor?: string }|nil
 ---@return table envelope { messages, nextCursor }
-function actions.messages(source, payload)
+function actions.messages(_, payload)
     local cid = cleanCid(payload and payload.cid)
     if not cid then return fail('admin.missingPlayer', 'Missing player') end
     local messages, nextCursor = store.listMessagesFor(cid, payload and payload.cursor, PAGE)
@@ -751,10 +751,10 @@ function actions.messages(source, payload)
 end
 
 ---One player's call log, read-only, paginated.
----@param source number admin player server id
+---@param _ number admin player server id
 ---@param payload { cid?: string, cursor?: string }|nil
 ---@return table envelope { calls, nextCursor }
-function actions.calls(source, payload)
+function actions.calls(_, payload)
     local cid = cleanCid(payload and payload.cid)
     if not cid then return fail('admin.missingPlayer', 'Missing player') end
     local calls, nextCursor = store.listCallsFor(cid, payload and payload.cursor, PAGE)
@@ -809,10 +809,10 @@ function actions.unmute(source, payload)
 end
 
 ---Every active mute, paginated, with player names attached.
----@param source number admin player server id
+---@param _ number admin player server id
 ---@param payload { cursor?: number }|nil
 ---@return table envelope { mutes, nextCursor }
-function actions.mutes(source, payload)
+function actions.mutes(_, payload)
     local mutes, nextCursor = moderation.listAll(tonumber(payload and payload.cursor), PAGE)
     local cids = {}
     for _, m in ipairs(mutes) do cids[#cids + 1] = m.citizenid end
@@ -846,10 +846,10 @@ function actions.wipePhone(source, payload)
 end
 
 ---Audit log, read-only, paginated.
----@param source number admin player server id
+---@param _ number admin player server id
 ---@param payload { cursor?: number, q?: string, action?: string }|nil
 ---@return table envelope { entries, nextCursor }
-function actions.audit(source, payload)
+function actions.audit(_, payload)
     local q = util.trim(payload and payload.q)
     if q == '' then q = nil end
     local entries, nextCursor = store.listAudit(
@@ -858,19 +858,18 @@ function actions.audit(source, payload)
 end
 
 ---Every image and clip posted across the phone's apps, newest first.
----@param source integer admin server id
+---@param _ integer admin server id
 ---@param payload table|nil { limit?: integer }
 ---@return table result { media }
-function actions.media(source, payload)
+function actions.media(_, payload)
     payload = type(payload) == 'table' and payload or {}
     return ok({ media = store.mediaWall(tonumber(payload.limit)) })
 end
 
 ---Where every online player is right now, for the admin map. Positions come from the live entity
 ---rather than any table, so this is a snapshot and never a history - nothing about it is stored.
----@param source integer admin server id
 ---@return table result { players }
-function actions.livePositions(source)
+function actions.livePositions()
     local out = {}
     for _, src in ipairs(GetPlayers()) do
         local id  = tonumber(src)
@@ -890,9 +889,8 @@ function actions.livePositions(source)
 end
 
 ---Dashboard stats: table counts + live online player count.
----@param source integer admin server id
 ---@return table envelope
-function actions.stats(source)
+function actions.stats()
     local stats = store.stats()
     stats.online = #GetPlayers()
 

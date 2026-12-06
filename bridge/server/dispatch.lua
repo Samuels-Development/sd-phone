@@ -654,8 +654,8 @@ end
 ---@return nil
 local function sweepSeen()
     local now, kept = GetGameTimer(), 0
-    for key, until_ in pairs(seen) do
-        if now >= until_ or until_ - now > DEDUPE_MS then
+    for key, blockedUntil in pairs(seen) do
+        if now >= blockedUntil or blockedUntil - now > DEDUPE_MS then
             seen[key] = nil
         else
             kept = kept + 1
@@ -669,11 +669,11 @@ end
 ---@param key string dedupe key
 ---@return boolean fresh
 local function isFresh(key)
-    local until_ = seen[key]
-    if not until_ then return true end
+    local blockedUntil = seen[key]
+    if not blockedUntil then return true end
 
     local now = GetGameTimer()
-    if now >= until_ or until_ - now > DEDUPE_MS then
+    if now >= blockedUntil or blockedUntil - now > DEDUPE_MS then
         seen[key] = nil
         seenCount = seenCount - 1
         return true
@@ -694,8 +694,8 @@ local function makeRoom(key)
     if seen[key] ~= nil or seenCount < MAX_SEEN then return end
 
     local oldestKey, oldestAt
-    for k, until_ in pairs(seen) do
-        if not oldestAt or until_ < oldestAt then oldestKey, oldestAt = k, until_ end
+    for k, blockedUntil in pairs(seen) do
+        if not oldestAt or blockedUntil < oldestAt then oldestKey, oldestAt = k, blockedUntil end
     end
     if not oldestKey then return end
 

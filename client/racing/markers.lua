@@ -78,8 +78,8 @@ local function billboard(target, coords, label, primary)
     if f < 0.0 then f = 0.0 elseif f > 1.0 then f = 1.0 end
     local height = HEIGHT_MIN + (HEIGHT_MAX - HEIGHT_MIN) * f
 
-    local onScreen, sx, sy = World3dToScreen2d(target[1], target[2], z + height)
-    local _, _, groundY    = World3dToScreen2d(target[1], target[2], z + 0.2)
+    local onScreen, sx, sy = GetScreenCoordFromWorldCoord(target[1], target[2], z + height)
+    local _, _, groundY    = GetScreenCoordFromWorldCoord(target[1], target[2], z + 0.2)
 
     local stem = (groundY or sy) - sy
     if stem < 0.0 then stem = 0.0 elseif stem > STEM_MAX then stem = STEM_MAX end

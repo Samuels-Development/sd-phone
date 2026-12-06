@@ -48,7 +48,7 @@ end
 
 ---The next human ref for a record kind ('R-0001'). Officers read refs aloud, so this and not the
 ---auto-increment id is what the UI shows and what every cross-link resolves.
----@param kind 'report'|'case'|'warrant'|'arrest'
+---@param kind 'report'|'case'|'warrant'|'arrest'|'ia'|'court'|'expunge'
 ---@return string|nil ref nil for an unknown kind
 function store.nextRef(kind)
     local prefix = REF_PREFIX[kind]

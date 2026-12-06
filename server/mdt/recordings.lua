@@ -74,7 +74,7 @@ end
 ---Lists a terminal's own recordings, newest first. Footage is filed against the officer it shows
 ---AND the terminal that took it, and the reader here is scoped to the latter: a dispatcher sees
 ---what they recorded. The officer it shows is on the row so it can be searched by unit.
-recordings.list = access.gated('cameras.view', function(_src, payload, me)
+recordings.list = access.gated('cameras.view', function(_, payload, me)
     if not ENABLED then return util.ok({ enabled = false, recordings = {} }) end
 
     local officerCid = util.limitedString(payload.officerCid, 64)
@@ -131,7 +131,7 @@ end)
 ---Only ever the caller's OWN footage, and only by the id of a row they already hold: the URL is
 ---read from the row here rather than taken from the payload, so this cannot be used to post an
 ---arbitrary link into somebody else's phone.
-recordings.share = access.audited('cameras.view', function(_src, payload, me)
+recordings.share = access.audited('cameras.view', function(_, payload, me)
     if not ENABLED then return util.fail('mdt.recordingNotAvailable', 'Recording is not available') end
 
     local id = tonumber(payload.id)
@@ -212,7 +212,7 @@ end)
 
 ---Deletes one of the caller's own recordings. Scoped to the terminal that took it: footage is
 ---evidence, and one dispatcher clearing another's is not a thing this offers.
-recordings.delete = access.audited('cameras.view', function(_src, payload, me)
+recordings.delete = access.audited('cameras.view', function(_, payload, me)
     if not ENABLED then return util.fail('mdt.recordingNotAvailable', 'Recording is not available') end
 
     local id = tonumber(payload.id)
