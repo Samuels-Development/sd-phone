@@ -309,12 +309,24 @@ local function cameraFrozen()
     return config.Phone.AllowMovementInCamera == false
 end
 
+---@type string|nil The last hold value sent up, encoded, so an unchanged one is not sent again.
+local sentHold
+
+---Sends the hold value to the server, which writes the replicated bag.
+---@param value string|table|false
+local function sendHold(value)
+    local encoded = json.encode(value)
+    if encoded == sentHold then return end
+    sentHold = encoded
+    TriggerServerEvent('sd-phone:server:statebags:hold', value)
+end
+
 ---Broadcasts the hold state via the replicated `sdPhone` player statebag: frame colour while
 ---holding, false otherwise. No-op when cross-player visibility is off.
 local function broadcastHoldState()
     if not config.Phone.PropVisibleToOthers then return end
     if not pose.shouldHold() then
-        LocalPlayer.state:set('sdPhone', false, true)
+        sendHold(false)
         return
     end
     -- Widened from a bare colour so watchers weld the unfolded body too. A holder who is shut
@@ -327,10 +339,9 @@ local function broadcastHoldState()
     local cases = require 'client.cases'
     local case, style = cases.broadcast(currentFrameColor), cases.style()
     local hinged = currentFold and config.Phone.Foldable == true
-    LocalPlayer.state:set('sdPhone',
-        (unfolded or case or style or hinged)
-            and { c = currentFrameColor, f = unfolded or nil, k = case, s = style, h = hinged or nil }
-            or currentFrameColor, true)
+    sendHold((unfolded or case or style or hinged)
+        and { c = currentFrameColor, f = unfolded or nil, k = case, s = style, h = hinged or nil }
+        or currentFrameColor)
 end
 
 -- The case or the phone's style changed (put on, taken off, picked in Settings): re-dress the phone
@@ -1444,14 +1455,12 @@ AddEventHandler('onClientResourceStart', function(resource)
     SetTimeout(5000, pushCharacterLoaded)
 end)
 
----Resource-stop cleanup: releases NUI focus, deletes props, clears the statebag, and stops the
----hold anim.
+---Resource-stop cleanup: releases NUI focus, deletes props, and stops the hold anim.
 ---@param resource string name of the resource that stopped
 AddEventHandler('onResourceStop', function(resource)
     if resource ~= GetCurrentResourceName() then return end
     if phoneState.open then SetNuiFocus(false, false) end
     pose.stop()
-    if config.Phone.PropVisibleToOthers then LocalPlayer.state:set('sdPhone', false, true) end
     remoteprops.clear()
 end)
 
