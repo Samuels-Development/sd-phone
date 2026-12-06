@@ -41,6 +41,14 @@ export interface CityForecast {
     daily:       DayForecast[];
 }
 
+export function convertTemperature(fahrenheit: number, metric: boolean): number {
+    return metric ? Math.round((fahrenheit - 32) * 5 / 9) : Math.round(fahrenheit);
+}
+
+export function temperatureUnit(metric: boolean): string {
+    return metric ? '°C' : '°F';
+}
+
 
 export function getWeatherLabel(): Record<WeatherCode, string> {
     return {
