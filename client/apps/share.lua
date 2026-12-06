@@ -23,6 +23,13 @@ RegisterNetEvent('sd-phone:client:airshare:request', function(data)
     end
 end)
 
+---Server push: a pending AirShare ended without this player's answer (it expired, or its sender
+---left); takes its accept/decline popup off the phone.
+---@param id string request id from server/share/core.lua
+RegisterNetEvent('sd-phone:client:airshare:closed', function(id)
+    SendNUIMessage({ action = 'sd-phone:airshare:closed', data = { id = id } })
+end)
+
 ---Accept or decline a pending AirShare. Thin forward into server/share.
 RegisterNUICallback('sd-phone:airshare:respond', function(payload, cb)
     cb(lib.callback.await('sd-phone:server:airshare:respond', false, payload) or { success = false })

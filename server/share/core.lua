@@ -122,6 +122,18 @@ local function settle(req, outcome)
     if not ok then print(('^3[sd-phone:share]^0 a share result callback failed: %s'):format(tostring(err))) end
 end
 
+---Ends a request its recipient never answered: forgets it, tells an export's caller how it ended,
+---and closes the recipient's prompt. The prompt otherwise stays on their phone, and a tap on it
+---only meets a request that is already gone.
+---@param id string request id
+---@param req table the pending request
+---@param outcome string 'expired' or 'cancelled'
+local function drop(id, req, outcome)
+    requests[id] = nil
+    settle(req, outcome)
+    TriggerClientEvent('sd-phone:client:airshare:closed', req.target, id)
+end
+
 ---Drops every expired pending request, tallying what survives for the pair about to be checked
 ---in the same walk so the caps never cost a second pass over the table.
 ---@param fromSrc number sender server id to count open requests for
@@ -133,8 +145,7 @@ local function pruneExpired(fromSrc, target)
     local sent, inbound = 0, 0
     for id, req in pairs(requests) do
         if now > req.expires then
-            requests[id] = nil
-            settle(req, 'expired')
+            drop(id, req, 'expired')
         else
             if req.fromSrc == fromSrc then sent = sent + 1 end
             if req.target == target then inbound = inbound + 1 end
@@ -155,8 +166,9 @@ end
 ---export validates them first): allowSelf lets a player share to themself (a one-player test of
 ---another resource's share); label names the kind in the sender's notices; fromName, title, app,
 ---preview and count are shown on the recipient's prompt; onSettled hears how it ended (settle).
----A request with onSettled expires on its own timer: nothing else looks at an unanswered request
----until the next share, so its caller would otherwise wait for the next prune.
+---Every request expires on its own timer: nothing else looks at an unanswered request until the
+---next share, so its prompt would otherwise stay on the recipient's phone and its caller would wait
+---for the next prune.
 ---@return boolean ok
 ---@return table? refusal keyed refusal envelope when ok is false
 ---@return string? id the request's id when ok
@@ -195,13 +207,9 @@ function core.request(src, target, kind, payload, opts)
     }
     requests[id] = req
 
-    if req.onSettled then
-        SetTimeout((REQUEST_TTL + 1) * 1000, function()
-            if requests[id] ~= req then return end
-            requests[id] = nil
-            settle(req, 'expired')
-        end)
-    end
+    SetTimeout((REQUEST_TTL + 1) * 1000, function()
+        if requests[id] == req then drop(id, req, 'expired') end
+    end)
 
     TriggerClientEvent('sd-phone:client:airshare:request', target, {
         id = id, kind = kind, fromName = opts and opts.fromName or nameFor(target, src),
@@ -291,10 +299,7 @@ end
 function core.clear(src)
     openPhones[src] = nil
     for id, req in pairs(requests) do
-        if req.fromSrc == src or req.target == src then
-            requests[id] = nil
-            settle(req, 'cancelled')
-        end
+        if req.fromSrc == src or req.target == src then drop(id, req, 'cancelled') end
     end
 end
 

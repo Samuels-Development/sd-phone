@@ -1211,6 +1211,9 @@ function AppContent() {
     useNuiEvent('sd-phone:airshare', useCallback((data) => {
         setAirshare(prev => (prev.some(r => r.id === data.id) ? prev : [...prev, data]));
     }, []));
+    useNuiEvent('sd-phone:airshare:closed', useCallback((data) => {
+        setAirshare(prev => prev.filter(r => r.id !== data.id));
+    }, []));
     const respondAirshare = useCallback((id: string, accept: boolean) => {
         void fetchNui('sd-phone:airshare:respond', { id, accept });
         setAirshare(prev => prev.filter(r => r.id !== id));
