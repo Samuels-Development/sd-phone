@@ -26,6 +26,8 @@ local sd = exports['sd-phone']
 ---@type table Custom third-party app registry (client.customapps): registration keyed on the
 ---resource that actually owns the app, which an export proxy could not identify from in here.
 local customApps = require 'client.customapps'
+---@type table sd-phone config root (configs/config.lua): Phone.Command, which may claim /phone.
+local config = require 'configs.config'
 
 ---@type any[] AddEventHandler cookies for every registered export handler.
 local exportCookies = {}
@@ -546,7 +548,11 @@ end)
 -- ambulance, police and radio scripts across the ecosystem, and quietly taking them from a server
 -- that never ran gksphone would break something else.
 
-RegisterCommand('phone', function() sd:open() end, false)
+-- /phone is left to configs/phone.lua Command when that claims it, so the owner's toggle is the one
+-- that runs instead of this open-only stand-in, which loads later and would replace it.
+if type(config.Phone.Command) ~= 'string' or config.Phone.Command:lower() ~= 'phone' then
+    RegisterCommand('phone', function() sd:open() end, false)
+end
 RegisterCommand('endPhoneCall', function() TriggerServerEvent('sd-phone:server:compat:gks:endCall') end, false)
 
 RegisterCommand('answerPhoneCall', function()
