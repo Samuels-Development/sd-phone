@@ -11,6 +11,15 @@ local nd         = framework.name == 'nd' and require 'bridge.shared.ndcore' or 
 ---for the server bridge.
 local job = {}
 
+---ESX Legacy's duty flag on a job table (job.onDuty, kept in the player's jobDuty metadata). Nil on
+---an older ESX without one, where the phone's own Duty toggle stands in.
+---@param data table|nil an ESX job table
+---@return boolean|nil
+local function esxDuty(data)
+    if type(data) ~= 'table' or type(data.onDuty) ~= 'boolean' then return nil end
+    return data.onDuty
+end
+
 ---The player's current job name, read live from the framework player object. Nil when the player
 ---can't be resolved or the framework path yields nothing.
 ---@param source number player server id
@@ -182,8 +191,9 @@ function job.set(source, jobName, grade)
     return false
 end
 
----The player's current on-duty state via QBCore/QBox `job.onduty`. Nil when the player can't be
----resolved, and on ESX and ND, neither of which has a duty concept to read.
+---The player's current on-duty state: QBCore/QBox `job.onduty`, ESX Legacy `job.onDuty`, ox_core's
+---active group. Nil when the player can't be resolved, on ND, and on an older ESX without a duty
+---flag, none of which has a duty to read.
 ---@param source number player server id
 ---@return boolean|nil
 function job.getDuty(source)
@@ -192,6 +202,7 @@ function job.getDuty(source)
     if framework.qb then
         return p.PlayerData.job ~= nil and p.PlayerData.job.onduty == true
     end
+    if framework.name == 'esx' then return esxDuty(p.job) end
     if framework.name == 'ox' then
         -- ox_core has no duty flag; the closest thing is which group is currently ACTIVE, so
         -- being on duty means the player's job group is the active one.
@@ -221,7 +232,7 @@ function job.getState(source)
     if framework.name == 'esx' then
         local p = player_mod.get(source)
         if not p then return nil end
-        return { name = p.job and p.job.name or nil, grade = p.job and p.job.grade or 0, duty = nil }
+        return { name = p.job and p.job.name or nil, grade = p.job and p.job.grade or 0, duty = esxDuty(p.job) }
     end
     if not player_mod.get(source) then return nil end
     return { name = job.getName(source), grade = job.getGrade(source), duty = job.getDuty(source) }
@@ -314,8 +325,9 @@ function job.getLabel(jobName)
     return nil
 end
 
----Drive the player's on-duty state through QBCore/QBox SetJobDuty. A no-op returning false on ESX
----and ND, neither of which has a duty state to drive.
+---Drive the player's on-duty state through QBCore/QBox SetJobDuty, or ESX Legacy's setJob with the
+---same job and grade, which is how ESX changes duty. A duty already in that state is left alone, so
+---ESX fires no job change for nothing. A no-op returning false on ND and an older ESX without duty.
 ---@param source number player server id
 ---@param onDuty boolean
 ---@return boolean applied true when the framework applied it
@@ -324,6 +336,12 @@ function job.setDuty(source, onDuty)
     if not p then return false end
     if framework.qb then
         p.Functions.SetJobDuty(onDuty == true)
+        return true
+    end
+    if framework.name == 'esx' then
+        local current = esxDuty(p.job)
+        if current == nil or type(p.setJob) ~= 'function' then return false end
+        if current ~= (onDuty == true) then p.setJob(p.job.name, p.job.grade, onDuty == true) end
         return true
     end
     if framework.name == 'ox' then
@@ -432,7 +450,7 @@ function job.sourcesOf(jobName)
 end
 
 ---The indexed active job and duty of one source, without a framework lookup. Duty is nil where the
----framework has none (ESX, ND), exactly as getDuty reports it. Nil when the source holds no job.
+---framework has none (ND, an older ESX), exactly as getDuty reports it. Nil when the source holds no job.
 ---@param src integer
 ---@return { name: string, duty: boolean|nil }|nil
 function job.indexed(src)
@@ -472,7 +490,7 @@ if framework.qb then
     AddEventHandler('QBCore:Server:OnPlayerUnload', function(src) place(tonumber(src), nil) end)
 elseif framework.name == 'esx' then
     AddEventHandler('esx:setJob', function(src, data)
-        place(tonumber(src), type(data) == 'table' and data.name or nil, nil)
+        place(tonumber(src), type(data) == 'table' and data.name or nil, esxDuty(data))
     end)
     AddEventHandler('esx:playerLoaded', function(src) refresh(src) end)
     AddEventHandler('esx:playerLogout', function(src) place(tonumber(src), nil) end)

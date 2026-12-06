@@ -241,30 +241,35 @@ local rosterAt = {}
 ---@type table<string, boolean> Jobs with a trailing roster push already scheduled.
 local rosterQueued = {}
 
----Every configured company with at least one player on duty, read from the bridge's job index so a
----directory read costs no framework lookup at all.
+---Whether an employee counts as on duty for a company: the framework's duty where it has one, the
+---phone's own Duty toggle where it does not (ND, an older ESX). The duty comes from the bridge's job
+---index, so only a framework without one costs a prefs read, and that read is cached.
+---@param tsrc integer employee server id
+---@param jobName string the company's job
+---@param prefs? table their prefs for the job (store.getPrefs), read here when not passed
+---@return boolean
+local function staffOnDuty(tsrc, jobName, prefs)
+    local hit = job.indexed(tsrc)
+    if hit and hit.duty ~= nil then return hit.duty == true end
+    if not prefs then
+        local cid = player.getIdentifier(tsrc)
+        if not cid then return false end
+        prefs = store.getPrefs(cid, jobName)
+    end
+    return prefs.duty == true
+end
+
+---Every configured company with at least one player on duty, as staffOnDuty counts them: a company
+---whose framework has no duty is open while one of its staff has the phone's Duty toggle on.
 ---@return table<string, boolean> jobName -> true
 local function onDutyJobs()
     local out = {}
     for _, c in ipairs(COMPANIES) do
         for _, tsrc in ipairs(job.sourcesOf(c.job)) do
-            local hit = job.indexed(tsrc)
-            if hit and hit.duty == true then out[c.job] = true break end
+            if staffOnDuty(tsrc, c.job) then out[c.job] = true break end
         end
     end
     return out
-end
-
----Whether an employee counts as on duty for a company: the framework's duty where it has one, the
----phone's own Duty toggle where it does not (ESX, ND).
----@param tsrc integer employee server id
----@param prefs table their prefs for the job (store.getPrefs)
----@return boolean
-local function staffOnDuty(tsrc, prefs)
-    local hit = job.indexed(tsrc)
-    local onDuty = hit and hit.duty
-    if onDuty == nil then onDuty = prefs.duty end
-    return onDuty == true
 end
 
 ---Tells every online boss of a job to refresh their roster; the push carries no data. Throttled
@@ -679,7 +684,8 @@ function actions.jobForCallNumber(number)
 end
 
 ---Calls a company: rings every online, on-duty, call-accepting employee of the whitelisted job
----at once via the group-ring plumbing; calling your own company is refused.
+---at once via the group-ring plumbing. Calling your own company is refused only while on duty for
+---it: off duty, an officer calls the police like anyone else.
 ---@param src number
 ---@param payload { job?: string }
 ---@return table
@@ -690,7 +696,9 @@ function actions.callCompany(src, payload)
     if not entry.canCall then return fail('services.canTCallCompany', "You can't call this company") end
     local myCid = player.getIdentifier(src)
     if not myCid then return fail('services.playerNotFound', 'Player not found') end
-    if job.getName(src) == entry.job then return fail('services.canTCallCompanyWork', "You can't call the company you work for") end
+    if job.getName(src) == entry.job and staffOnDuty(src, entry.job) then
+        return fail('services.canTCallCompanyWork', "You can't call the company you work for")
+    end
     -- Hoisted out of callGroup: rejecting downstream meant a caller who is already on a call still
     -- paid the whole roster walk. Ahead of the cooldown too, so a mis-tap mid-call costs nothing.
     if calls.isBusy(src) then return fail('services.alreadyCall', 'You are already on a call') end
@@ -703,7 +711,7 @@ function actions.callCompany(src, payload)
         local cid = tsrc ~= src and player.getIdentifier(tsrc)
         if cid then
             local prefs = store.getPrefs(cid, entry.job)
-            if staffOnDuty(tsrc, prefs) then
+            if staffOnDuty(tsrc, entry.job, prefs) then
                 anyOnDuty = true
                 if prefs.jobCalls then
                     targets[#targets + 1] = { src = tsrc, cid = cid }
@@ -870,7 +878,7 @@ local function notifyStaff(jobName, title, body)
     for _, esrc in ipairs(job.sourcesOf(jobName)) do
         local ecid  = player.getIdentifier(esrc)
         local prefs = ecid and store.getPrefs(ecid, jobName)
-        if prefs and staffOnDuty(esrc, prefs) then
+        if prefs and staffOnDuty(esrc, jobName, prefs) then
             if prefs.jobMessages then
                 TriggerClientEvent('sd-phone:client:notify', esrc, {
                     app = 'services', appId = 'services', title = title, body = body, time = 'now',
