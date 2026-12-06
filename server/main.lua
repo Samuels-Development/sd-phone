@@ -5,8 +5,9 @@ if not LoadResourceFile(GetCurrentResourceName(), 'web/build/index.html') then
     print('^3[sd-phone] Download the packaged release from GitHub Releases, or build it: cd web && npm ci && npm run build^0')
 end
 
----@type table sd-phone config root (configs/config.lua).
-local config    = require 'configs.config'
+---@type table sd-phone config root (configs/config.lua), settled by server.configrules before any
+---module below reads it.
+local config    = require 'server.configrules'
 ---@type table Inventory bridge (bridge.server.inventory): backend-agnostic item ops.
 local inv       = require 'bridge.server.inventory'
 ---@type table Shared server helpers (server.util): the failure envelope a crashed handler answers with.
