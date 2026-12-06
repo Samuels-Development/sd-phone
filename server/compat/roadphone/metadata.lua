@@ -4,6 +4,8 @@ local shim = require 'server.compat.roadphone.shared'
 local player = require 'bridge.server.player'
 ---@type table Settings persistence layer (server.settings.store): the phone's own stored state.
 local store = require 'server.settings.store'
+---@type table App Store handlers (server.apps.actions): the home-screen layout write.
+local apps = require 'server.apps.actions'
 
 local registerExport, stubMeta, warnOnce = shim.registerExport, shim.stubMeta, shim.warnOnce
 
@@ -103,6 +105,37 @@ registerExport('UpdatePhonePin', function(source, pin, pinNeeded)
     return true
 end)
 
+---@type integer Highest slot index accepted, far past any real home screen.
+local MAX_SLOT = 1000
+
+---Stores a script's home-screen table as the phone's layout. Only sd-phone's own shape is taken, a
+---slot list or `{ slots = <slot list>, ... }`, since the UI would swap anything else for its default
+---layout and the player's arrangement would be gone.
+---@param cid string acting identity
+---@param data table
+---@return boolean stored
+local function writeLayout(cid, data)
+    local slots = type(data.slots) == 'table' and data.slots or data
+    local last = 0
+    for index, id in pairs(slots) do
+        if math.type(index) ~= 'integer' or index < 1 or index > MAX_SLOT or (type(id) ~= 'string' and id ~= json.null) then
+            warnOnce('homescreen.shape', 'a home-screen layout was not in sd-phone\'s slot list shape, so it was not stored')
+            return false
+        end
+        last = math.max(last, index)
+    end
+    if last == 0 then return false end
+
+    local dense = {}
+    for i = 1, last do dense[i] = slots[i] or json.null end
+    if slots == data then return apps.storeLayout(cid, 'phone', json.encode(dense)) end
+
+    local layout = {}
+    for key, value in pairs(data) do layout[key] = value end
+    layout.slots = dense
+    return apps.storeLayout(cid, 'phone', json.encode(layout))
+end
+
 ---GetPhoneAppsFromMetadata(source): the installed downloadable apps plus the home-screen layout.
 registerExport('GetPhoneAppsFromMetadata', function(source)
     local cid = identity(source)
@@ -124,8 +157,7 @@ registerExport('UpdateHomescreenLayout', function(source, homescreenData)
     local cid = identity(source)
     if not cid or type(homescreenData) ~= 'table' then return false end
 
-    store.setHomeLayout(cid, homescreenData)
-    return true
+    return writeLayout(cid, homescreenData)
 end)
 
 ---UpdatePhoneApps(source, appsData): both of the above in one write; either half may be absent.
@@ -133,11 +165,11 @@ registerExport('UpdatePhoneApps', function(source, appsData)
     local cid = identity(source)
     if not cid or type(appsData) ~= 'table' then return false end
 
-    local apps = appsData.installedApps or appsData.installed_apps
+    local installed = appsData.installedApps or appsData.installed_apps
     local layout = appsData.homescreen or appsData.homescreenData
-    if type(apps) == 'table' then store.setInstalledApps(cid, apps) end
-    if type(layout) == 'table' then store.setHomeLayout(cid, layout) end
-    return apps ~= nil or layout ~= nil
+    if type(installed) == 'table' then store.setInstalledApps(cid, installed) end
+    if type(layout) == 'table' and not writeLayout(cid, layout) then return false end
+    return installed ~= nil or layout ~= nil
 end)
 
 ---PhoneSession_InvalidateBankTx(source): nudges the phone to refetch its bank transactions, which

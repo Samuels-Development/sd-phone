@@ -209,6 +209,22 @@ local function decodeLayouts(stored)
     return { phone = stored }
 end
 
+---Merges one device's layout string into the stored envelope, so the other device's survives.
+---@param cid string framework per-character id
+---@param deviceId string 'phone' or 'tablet'
+---@param layout string opaque layout JSON
+---@return boolean stored false when the layout or the merged envelope is over its cap
+function actions.storeLayout(cid, deviceId, layout)
+    if #layout > 16000 then return false end
+    local devices = decodeLayouts(settings.getHomeLayout(cid))
+    devices[deviceId] = layout
+
+    local encoded = json.encode({ devices = devices })
+    if #encoded > MAX_LAYOUT_COLUMN then return false end
+    settings.setHomeLayout(cid, encoded)
+    return true
+end
+
 ---Persists the caller's home-screen layout for one device, an opaque JSON string from the UI,
 ---merged into the envelope so the other device's layout survives. Validation is type + a 16k size
 ---cap; scoped to the citizenid resolved from src.
@@ -228,17 +244,12 @@ function actions.saveLayout(source, payload)
     if not util.rateLimit(cid, 'apps:saveLayout', 10000, 30) then return fail('apps.tooManyChangesOnce', 'Too many changes at once') end
 
     local layout = payload.layout
-    if type(layout) ~= 'string' or #layout > 16000 then return fail('apps.invalidLayout', 'Invalid layout') end
+    if type(layout) ~= 'string' then return fail('apps.invalidLayout', 'Invalid layout') end
 
     -- An absent or unrecognised device is the phone: that is what every caller predating the
     -- tablet sent, so an older NUI bundle keeps writing exactly the slice it always wrote.
     local deviceId = LAYOUT_DEVICES[payload.device] and payload.device or 'phone'
-    local devices = decodeLayouts(settings.getHomeLayout(cid))
-    devices[deviceId] = layout
-
-    local encoded = json.encode({ devices = devices })
-    if #encoded > MAX_LAYOUT_COLUMN then return fail('apps.invalidLayout', 'Invalid layout') end
-    settings.setHomeLayout(cid, encoded)
+    if not actions.storeLayout(cid, deviceId, layout) then return fail('apps.invalidLayout', 'Invalid layout') end
     return ok()
 end
 
