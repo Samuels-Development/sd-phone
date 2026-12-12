@@ -149,14 +149,15 @@ function store.markPaid(id, ts)
 end
 
 ---Reverts a just-paid invoice back to pending (used when the payout leg fails after the debit).
+---False when no paid row matched or the write errored; never raises.
 ---@param id string
 ---@return boolean reverted
 function store.revertToPending(id)
     if not id or id == '' then return false end
-    local affected = MySQL.update.await(
+    local ok, affected = pcall(MySQL.update.await,
         "UPDATE phone_service_invoices SET status = 'pending', paid_at = NULL WHERE id = ? AND status = 'paid'",
         { id })
-    return (tonumber(affected) or 0) > 0
+    return ok and (tonumber(affected) or 0) > 0
 end
 
 ---Atomically flips a pending invoice to cancelled. Returns true only when a pending row was

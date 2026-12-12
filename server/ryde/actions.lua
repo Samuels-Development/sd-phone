@@ -223,11 +223,12 @@ end
 local function credit(realCid, amount, reason)
     if not realCid or amount <= 0 then return false end
     local src = player.getSourceByRealIdentifier(realCid)
+    local landed
     if src and player.get(src) then
-        money.add(src, 'bank', amount, reason)
-        return true
+        landed = money.add(src, 'bank', amount, reason) ~= false
+    else
+        landed = banking.addOffline(realCid, amount)
     end
-    local landed = banking.addOffline(realCid, amount)
     if not landed then
         print(('^1[sd-phone:ryde]^0 could not credit $%d (%s) to %s'):format(amount, reason, realCid))
     end
