@@ -12,8 +12,8 @@ author:
 > with all applicable laws, rules, and regulations, including without limitation, those
 > related to the processing, protection, and privacy of personal data."
 
-Nothing below happens without you enabling it or your players using the feature, and
-everything can be turned off.
+Several of these are **on by default**: the text-to-speech relay, the GitHub version check,
+the public STUN servers and the map tile CDN. Each row says how to turn it off.
 
 ## What leaves your server
 
@@ -24,7 +24,8 @@ These calls are made by the server itself.
 | **Fivemanage** | Photos, camera videos, voice memos and message attachments created by your players | Whenever a player takes a photo, records a memo, or attaches media | Leave `FivemanageMedia` unset in `configs/server/apikeys.lua`. Uploads then fail and the feature is unavailable. |
 | **Giphy** | The GIF search text a player types, plus your API key | Player searches GIFs in Messages | Leave the Giphy key unset in `configs/server/apikeys.lua` |
 | **Cloudflare Realtime** | Nothing about players. Provisions short-lived TURN credentials | Resource start and credential refresh | `configs/phone.lua` -> `Turn.Provider = 'none'` |
-| **GitHub** | Your server's outbound IP, as part of a version check | Resource start | `bridge/server/version.lua` |
+| **TikTok-TTS relay** (`tiktok-tts.weilnet.workers.dev`, a free community relay) | The text a player types for a Clout voiceover (up to 300 characters) and the chosen voice code, plus your server's IP | Each time a player previews or posts a Clout video with text to speech | `configs/vibez.lua` -> `TTS.Enabled = false`, or point `TTS.Endpoint` at a relay you host |
+| **GitHub** (`api.github.com`) | Your server's outbound IP and a `User-Agent: sd-phone` header, as part of a version check | Every resource start, and when a player opens Settings -> Software Update (cached for an hour) | No config key. Remove the `version.latest(UPDATE_REPO)` calls in `server/boot.lua` and `server/settings/init.lua` |
 
 Player media uploaded to Fivemanage is stored on **their** infrastructure, and your
 database keeps only the returned URL. Deleting a photo in sd-phone removes your row. It
@@ -38,8 +39,8 @@ IP address is visible to the service.
 | Service | What is sent | When | Turn it off |
 |---|---|---|---|
 | **Cloudflare TURN relay** | The player's **microphone audio**, and their IP | Recording a camera video or going Live while nearby voice capture is on | `configs/voice.lua` -> `RecordNearbyVoices = false` |
-| **Google STUN** | The player's IP | Any voice capture session | `configs/phone.lua` -> empty `StunServers` |
-| **Map tile CDN** | The player's IP | Opening the Maps app | Self-host tiles and change the base URL in `web/src/apps/maps/data.ts` |
+| **Google STUN** (`stun.l.google.com`, `stun1.l.google.com`) | The player's IP | Video calls, camera videos and Live with nearby voice | `configs/phone.lua` -> replace `StunServers` with a STUN server you run. Emptying the list is not enough for video calls: with no ICE servers the phone UI falls back to `stun.l.google.com` (`web/src/apps/phone/calls/webrtc.ts`) |
+| **Map tile CDN** (`sd-maptiles.pages.dev`, Cloudflare Pages) | The player's IP and the tiles they view | Opening the Maps app | No config key. Self-host the tiles in `maptiles/` and change `CDN` in `web/src/apps/maps/data.ts`, then rebuild the UI (see `web/src/apps/maps/HIGH_RES_TILES.md`) |
 | **YouTube** | The player's IP and the video id | Only if you set `AllowYouTube` or `AllowedVideos` | `configs/music.lua`, both off by default |
 
 ## The microphone one deserves attention

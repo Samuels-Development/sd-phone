@@ -459,9 +459,9 @@ function util.ensureColumnWidth(tbl, col, ddl, want)
     return true
 end
 
----Adds a FOREIGN KEY once, so existing installs migrate on boot with no manual SQL. Orphaned
----child rows are cleared first - they reference a parent that no longer exists, so they are
----already unreachable, and ALTER TABLE ... ADD FOREIGN KEY fails outright while any remain.
+---Adds a FOREIGN KEY once, so existing installs migrate on boot with no manual SQL. When orphaned
+---child rows block the add, they are deleted (and counted in the console) and the add retried -
+---they reference a parent that no longer exists, so they are already unreachable.
 ---A failure (type or collation mismatch) is logged and skipped, never fatal: the resource keeps
 ---running exactly as it does today, just without that constraint.
 ---@param child string child table
@@ -478,23 +478,27 @@ function util.ensureForeignKey(child, col, parent, parentCol, name)
     ]], { child, name })
     if (tonumber(present) or 0) > 0 then return false end
 
-    local orphans = MySQL.update.await(([[
-        DELETE c FROM `%s` c
-        LEFT JOIN `%s` p ON p.`%s` = c.`%s`
-        WHERE c.`%s` IS NOT NULL AND p.`%s` IS NULL
-    ]]):format(child, parent, parentCol, col, col, parentCol))
-    if (tonumber(orphans) or 0) > 0 then
-        print(('^3[sd-phone]^0 %s: cleared %d orphaned row(s) before adding %s'):format(child, orphans, name))
-    end
-
     -- InnoDB needs an index on the referencing column; it creates one implicitly, but naming it
     -- here keeps it visible alongside the module's other indexes.
     util.ensureIndex(child, 'idx_' .. name, ('(`%s`)'):format(col))
 
-    local ok, err = pcall(MySQL.query.await, ([[
+    local addSql = ([[
         ALTER TABLE `%s` ADD CONSTRAINT `%s` FOREIGN KEY (`%s`)
         REFERENCES `%s`(`%s`) ON DELETE CASCADE ON UPDATE CASCADE
-    ]]):format(child, name, col, parent, parentCol))
+    ]]):format(child, name, col, parent, parentCol)
+    local ok, err = pcall(MySQL.query.await, addSql)
+
+    -- Sweep only when orphans are what blocked the add (error 1452, same text on MariaDB and
+    -- MySQL). A type or collation mismatch fails every boot, and must not delete rows every boot.
+    if not ok and tostring(err):find('foreign key constraint fails', 1, true) then
+        local orphans = MySQL.update.await(([[
+            DELETE c FROM `%s` c
+            LEFT JOIN `%s` p ON p.`%s` = c.`%s`
+            WHERE c.`%s` IS NOT NULL AND p.`%s` IS NULL
+        ]]):format(child, parent, parentCol, col, col, parentCol))
+        print(('^3[sd-phone]^0 %s: deleted %d orphaned row(s) before adding %s'):format(child, tonumber(orphans) or 0, name))
+        ok, err = pcall(MySQL.query.await, addSql)
+    end
     if not ok then
         print(('^3[sd-phone]^0 skipped foreign key %s on %s: %s'):format(name, child, err))
         return false
