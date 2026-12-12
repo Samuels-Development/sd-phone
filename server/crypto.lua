@@ -102,6 +102,65 @@ function crypto.randomHex(bytes)
     return (okCall and type(res) == 'string') and res or nil
 end
 
+---@type string Unconsumed CSPRNG bytes as hex, refilled 64 bytes at a time so a shuffle does not
+---cross into Node once per swap.
+local pool = ''
+---@type integer Next unread hex digit in `pool`.
+local poolPos = 1
+
+---Reads `n` CSPRNG bytes (n <= 7) as one non-negative integer. Nil when the helper is unavailable.
+---@param n integer
+---@return integer|nil
+local function takeBytes(n)
+    local width = n * 2
+    if poolPos + width - 1 > #pool then
+        local hex = crypto.randomHex(64)
+        if not hex then return nil end
+        pool, poolPos = hex, 1
+    end
+    local v = tonumber(pool:sub(poolPos, poolPos + width - 1), 16)
+    poolPos = poolPos + width
+    return v
+end
+
+---@type integer 2^32, the span of one 4-byte draw.
+local SPAN32 <const> = 1 << 32
+
+---Uniform integer in [lo, hi] from the CSPRNG, by rejection so no value is favoured. Falls back to
+---math.random when the helper is unavailable (already announced by crypto.available).
+---@param lo integer
+---@param hi integer at most lo + 2^32 - 1
+---@return integer
+function crypto.randomInt(lo, hi)
+    local range = hi - lo + 1
+    if range <= 1 then return lo end
+    local limit = SPAN32 - SPAN32 % range
+    while true do
+        local v = takeBytes(4)
+        if not v then return math.random(lo, hi) end
+        if v < limit then return lo + v % range end
+    end
+end
+
+---Uniform float in [0, 1) from the CSPRNG (48 bits). Falls back to math.random.
+---@return number
+function crypto.random()
+    local v = takeBytes(6)
+    if not v then return math.random() end
+    return v / (1 << 48)
+end
+
+---Fisher-Yates shuffle in place over the CSPRNG; the drop-in for lib.table.shuffle.
+---@param tbl table array
+---@return table tbl
+function crypto.shuffle(tbl)
+    for i = #tbl, 2, -1 do
+        local j = crypto.randomInt(1, i)
+        tbl[i], tbl[j] = tbl[j], tbl[i]
+    end
+    return tbl
+end
+
 ---HMAC-SHA1 of `msg` under `key`, base64. Nil when the helper is unavailable.
 ---@param key string
 ---@param msg string
