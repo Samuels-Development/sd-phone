@@ -473,12 +473,21 @@ function society.namesByCids(cids)
     return out
 end
 
----Removes a character from a job whether they are online or not. Only AI Core can, through
----RemoveOfflineJob; false everywhere else, where callers queue a fire for the next load instead.
+---Removes a character from a job whether they are online or not. AI Core does it through
+---RemoveOfflineJob; ESX by writing an offline character's users row, as esx_society does. False
+---everywhere else, where callers queue a fire for the next load instead.
 ---@param targetCid string
 ---@param jobName string
+---@param unemployedJob? string the job an ESX character is moved to
 ---@return boolean
-function society.dropMembership(targetCid, jobName)
+function society.dropMembership(targetCid, jobName, unemployedJob)
+    if framework.name == 'esx' and not aicore then
+        if not unemployedJob or player.getSourceByRealIdentifier(targetCid) then return false end
+        local ok, affected = pcall(MySQL.update.await,
+            'UPDATE users SET job = ?, job_grade = 0 WHERE identifier = ? AND job = ?',
+            { unemployedJob, targetCid, jobName })
+        return ok and (tonumber(affected) or 0) > 0
+    end
     if not aicore then return false end
     local charId = aicore.charId(targetCid)
     if not charId then return false end
