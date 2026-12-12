@@ -38,10 +38,9 @@ function store.ensureSchema(publicRooms)
             KEY `citizenid` (`citizenid`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
     ]])
-    MySQL.query.await([[
-        ALTER TABLE `darkchat_members`
-            ADD COLUMN IF NOT EXISTS `notifications` TINYINT(1) NOT NULL DEFAULT 0
-    ]])
+    util.ensureColumns('darkchat_members', {
+        notifications = '`notifications` TINYINT(1) NOT NULL DEFAULT 0',
+    })
     MySQL.query.await([[
         CREATE TABLE IF NOT EXISTS `darkchat_messages` (
             `id`         INT AUTO_INCREMENT PRIMARY KEY,
@@ -53,11 +52,10 @@ function store.ensureSchema(publicRooms)
             KEY `room_id` (`room_id`, `id`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
     ]])
-    MySQL.query.await([[
-        ALTER TABLE `darkchat_messages`
-            ADD COLUMN IF NOT EXISTS `kind` VARCHAR(16) NOT NULL DEFAULT 'text',
-            ADD COLUMN IF NOT EXISTS `meta` TEXT NULL
-    ]])
+    util.ensureColumns('darkchat_messages', {
+        kind = "`kind` VARCHAR(16) NOT NULL DEFAULT 'text'",
+        meta = '`meta` TEXT NULL',
+    })
     MySQL.query.await([[
         CREATE TABLE IF NOT EXISTS `darkchat_reactions` (
             `message_id` INT         NOT NULL,
@@ -83,10 +81,9 @@ function store.ensureSchema(publicRooms)
             PRIMARY KEY (`room_id`, `citizenid`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
     ]])
-    MySQL.query.await([[
-        ALTER TABLE `darkchat_rooms`
-            ADD COLUMN IF NOT EXISTS `code_changed_at` BIGINT NULL
-    ]])
+    util.ensureColumns('darkchat_rooms', {
+        code_changed_at = '`code_changed_at` BIGINT NULL',
+    })
 
     store.ensurePublicRooms(publicRooms)
 

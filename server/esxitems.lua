@@ -129,10 +129,16 @@ function M.seed()
 
     -- Catches the case the seed cannot fix: an item renamed in configs/phone.lua that the
     -- catalogue still does not know about. Silent failure is what made this bug hard to spot.
-    local catalogue = (framework.core and framework.core.Items) or {}
+    -- framework.core is a copy taken when sd-phone loaded, so its Items never sees RefreshItems:
+    -- ask es_extended for its live table instead.
+    local core = framework.core
+    local catalogue = (core and core.GetItems and core.GetItems()) or (core and core.Items) or {}
     local unresolved = {}
-    for _, row in ipairs(wanted) do
-        if not catalogue[row.name] then unresolved[#unresolved + 1] = row.name end
+    -- An empty catalogue means ESX has not loaded its items yet, not that every item is unknown.
+    if next(catalogue) ~= nil then
+        for _, row in ipairs(wanted) do
+            if not catalogue[row.name] then unresolved[#unresolved + 1] = row.name end
+        end
     end
     if #unresolved > 0 then
         print(('^1[sd-phone]^0 %d item(s) still unknown to ESX after seeding: %s'):format(
