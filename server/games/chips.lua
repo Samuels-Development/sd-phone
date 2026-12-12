@@ -131,7 +131,11 @@ function chips.buy(src, amount, game)
     if not bankBridge.removeMoney(src, amount, 'casino-chips') then
         return nil, 'Not enough money in the bank'
     end
-    local bal = chips.add(cid, amount)
+    local added, bal = pcall(chips.add, cid, amount)
+    if not added then
+        bankBridge.addMoney(src, amount, 'casino-chips refund')
+        return nil, 'Could not buy chips'
+    end
     banking.addExternal(cid, { label = 'Chip purchase', amount = -amount, category = categoryOf(game) })
     return { chips = bal, bank = money.get(src, 'bank') or 0 }
 end
