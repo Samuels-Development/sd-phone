@@ -151,8 +151,15 @@ function actions.deposit(src, payload)
         if not bank.removeMoney(src, amount, 'Brokerage deposit') then
             return { success = false, messageKey = 'stocks.couldNotTakeFromAccount', message = 'Could not take that from your account' }
         end
-        local cash = walletCash(src, cid) + amount
-        store.setWallet(cid, cash)
+        local saved, cash = pcall(function()
+            local total = walletCash(src, cid) + amount
+            store.setWallet(cid, total)
+            return total
+        end)
+        if not saved then
+            bank.addMoney(src, amount, 'Brokerage deposit refund')
+            return { success = false, messageKey = 'stocks.couldNotReachAccount', message = 'Could not reach your account' }
+        end
 
         return { success = true, data = { cash = cash, bank = bank.getBalance(src) or (bal - amount) } }
     end)

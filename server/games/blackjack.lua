@@ -6,6 +6,8 @@ local chips  = require 'server.games.chips'
 local shared = require 'server.games.casino.shared'
 ---@type table Stats board (server.games.stats): win/loss/draw + chip-swing record per character.
 local stats  = require 'server.games.stats'
+---@type table Node crypto bridge (server.crypto): CSPRNG draws.
+local crypto = require 'server.crypto'
 
 ---@type table Blackjack module. Solo, server-authoritative: the server owns the deck, deals, plays
 ---the dealer and settles chips. Clients send intents and render what they are told; nothing a client
@@ -27,14 +29,14 @@ local function cidOf(src)  return player.getIdentifier(src) end
 ---@return string display name for the stats board (server-resolved, capped)
 local function nameOf(src) return (player.getName(src) or ('Player ' .. tostring(src))):sub(1, 64) end
 
----A fresh, shuffled 52-card deck. Fisher-Yates over server RNG; a client can never see or bias it.
+---A fresh, shuffled 52-card deck. Fisher-Yates over the CSPRNG; a client can never see, predict or bias it.
 ---@return table[] deck array of { rank, suit }
 local function freshDeck()
     local deck, n = {}, 0
     for _, s in ipairs(SUITS) do
         for _, r in ipairs(RANKS) do n = n + 1; deck[n] = { rank = r, suit = s } end
     end
-    return lib.table.shuffle(deck)
+    return crypto.shuffle(deck)
 end
 
 ---Draws the top card off a deck (mutates it).
@@ -221,8 +223,5 @@ end)
 lib.callback.register('sd-phone:server:games:bjHit',    wrap(bj.hit))
 lib.callback.register('sd-phone:server:games:bjStand',  wrap(bj.stand))
 lib.callback.register('sd-phone:server:games:bjDouble', wrap(bj.double))
-
--- One-shot boot thread: seed server RNG for the shuffle.
-CreateThread(function() math.randomseed(GetGameTimer()) end)
 
 return bj

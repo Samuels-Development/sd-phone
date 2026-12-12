@@ -1,5 +1,7 @@
 ---@type table Upload budget (server.photos.mediaLimit): holds a slot's worst case until its body arrives.
 local mediaLimit = require 'server.photos.mediaLimit'
+---@type table Node crypto bridge (server.crypto): CSPRNG draws.
+local crypto = require 'server.crypto'
 
 ---@type table HTTP upload ingest; the table returned at end of file. Takes a recording from the
 ---phone over the server's own HTTP port, so its bytes never travel as a game network event.
@@ -52,7 +54,7 @@ local CORS <const> = {
 ---Builds an unguessable 128-bit token.
 ---@return string token 32 hex characters.
 local function newToken()
-    return ('%08x%08x%08x%08x'):format(
+    return crypto.randomHex(16) or ('%08x%08x%08x%08x'):format(
         math.random(0, 0xFFFFFFFF), math.random(0, 0xFFFFFFFF),
         math.random(0, 0xFFFFFFFF), math.random(0, 0xFFFFFFFF))
 end

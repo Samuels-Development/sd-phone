@@ -30,7 +30,7 @@ local SV           = config.Services
 ---@type table[] Configured company entries (SV.Companies), in directory order.
 local COMPANIES    = SV.Companies or {}
 ---@type integer ESX-only fallback boss grade for companies without their own bossGrade override.
-local DEFAULT_BOSS = SV.DefaultBossGrade or 3
+local DEFAULT_BOSS = SV.DefaultBossGrade
 ---@type string Job a fired or resigning employee is reset to.
 local UNEMPLOYED   = SV.UnemployedJob or 'unemployed'
 ---@type integer Cap on how many rows the boss roster returns.
@@ -56,10 +56,11 @@ local BLACKLIST = {}
 for _, j in ipairs(SV.JobBlacklist or { 'unemployed' }) do BLACKLIST[j] = true end
 BLACKLIST[UNEMPLOYED] = true
 
----ESX boss-grade threshold for a job: the per-company bossGrade override, else DefaultBossGrade.
+---ESX boss-grade threshold for a job: the per-company bossGrade override, else DefaultBossGrade;
+---nil when neither is set, which job.isBoss reads as "the grade named boss".
 ---QBCore/QBox ignore this - job.isBoss reads the grade's isboss flag there.
 ---@param jobName string framework job name
----@return integer
+---@return integer|nil
 local function esxBossGrade(jobName)
     local entry = byJob[jobName]
     return (entry and entry.bossGrade) or DEFAULT_BOSS
@@ -82,6 +83,8 @@ local REPLY_MAX = 30
 ---@type integer Thread opens one viewer may register per window. Marking read costs a thread-
 ---existence SELECT on any key the company whitelist misses, so the endpoint still needs a ceiling.
 local READ_MAX = 90
+---@type number How close, in metres, a boss must stand to hire on a single-job framework.
+local HIRE_RANGE <const> = 10.0
 
 
 
@@ -192,6 +195,7 @@ local function buildMyCompany(src)
         end
 
         local fired  = jobstore.pendingFireCids(myJob)
+        local multijob = job.supportsMultijob()
         local roster = {}
         for _, ecid in ipairs(order) do
             if fired[ecid] then goto continue end
@@ -202,7 +206,9 @@ local function buildMyCompany(src)
             if st and st.name == myJob then
                 local d = st.duty
                 status = (d == nil or d) and 'duty' or 'offduty'
-                grade  = r.fwGrade or r.savedGrade or 0
+                grade  = job.getGrade(esrc)
+            elseif not multijob and r.fwGrade == nil then
+                goto continue
             else
                 status = 'away'
                 grade  = r.savedGrade or r.fwGrade or 0
@@ -414,7 +420,9 @@ function actions.deposit(src, payload)
         return fail('services.couldNotTakeFromAccount', 'Could not take that from your account')
     end
     if not society.addMoney(myJob, amount, 'Phone deposit') then
-        bank.addMoney(src, amount, 'Deposit refund')
+        if bank.addMoney(src, amount, 'Deposit refund') == false then
+            print(('^1[sd-phone:services]^0 deposit refund of %d to player %d failed after the %s account refused it'):format(amount, src, myJob))
+        end
         return fail('services.couldNotReachCompanyAccount', 'Could not reach the company account')
     end
     return ok({ myCompany = buildMyCompany(src) })
@@ -464,6 +472,32 @@ function actions.hire(src, payload)
     local targetCid = player.getRealIdentifier(targetId)
     if not targetCid then return fail('services.noPlayerWithIdOnline', 'No player with that ID is online') end
     if targetCid == cid then return fail('services.canTHireYourself', "You can't hire yourself") end
+
+    -- Without the Jobs tab an offer could never be accepted, so the hire applies at once, as
+    -- esx_society does.
+    if not job.supportsMultijob() then
+        local current = job.getName(targetId)
+        if current == myJob then return fail('services.theyAlreadyWorkHere', 'They already work here') end
+        -- Hiring replaces their job outright, so only someone without one, standing next to the
+        -- boss, can be taken on; nobody is pulled out of another company from across the map.
+        if current and not BLACKLIST[current] then return fail('services.noPlayerWithIdOnline', 'No player with that ID is online') end
+        local a, b = GetPlayerPed(src), GetPlayerPed(targetId)
+        if a == 0 or b == 0 or #(GetEntityCoords(a) - GetEntityCoords(b)) > HIRE_RANGE then
+            return fail('services.noPlayerWithIdOnline', 'No player with that ID is online')
+        end
+        if not job.set(targetId, myJob, grade) then return fail('services.couldNotUpdateTheirGrade', 'Could not update their grade') end
+        jobstore.addSaved(targetCid, myJob, grade)
+        TriggerClientEvent('sd-phone:client:notify', targetId, {
+            app = 'services', appId = 'services', title = label,
+            bodyKey = 'services.youWereHired', body = ('You were hired by %s.'):format(label),
+            bodyVars = { company = label },
+            time = 'now',
+        })
+        TriggerClientEvent('sd-phone:client:services:jobsChanged', targetId, {})
+        actions.notifyRoster(myJob)
+        return ok({ myCompany = buildMyCompany(src) })
+    end
+
     if jobstore.getSaved(targetCid)[myJob] then return fail('services.theyAlreadyWorkHere', 'They already work here') end
 
     jobstore.addInvite({
@@ -491,7 +525,7 @@ end
 ---grade, and online state; nil when they are not an employee.
 ---@param myJob string the boss's company job
 ---@param targetCid string target citizenid (payload-supplied; validated here by membership)
----@return { src?: number, online: boolean, activeHere: boolean, grade: number, fw: boolean, saved: boolean }|nil
+---@return { src?: number, online: boolean, activeHere: boolean, grade: number, fwGrade?: number, fw: boolean, saved: boolean }|nil
 local function memberInfo(myJob, targetCid)
     local fwGrade
     for _, e in ipairs(society.listEmployees(myJob)) do
@@ -503,8 +537,20 @@ local function memberInfo(myJob, targetCid)
 
     local tsrc       = player.getSourceByRealIdentifier(targetCid)
     local activeHere = tsrc ~= nil and job.getName(tsrc) == myJob
-    local grade      = activeHere and (fwGrade or savedGrade or 0) or (savedGrade or fwGrade or 0)
-    return { src = tsrc, online = tsrc ~= nil, activeHere = activeHere, grade = grade, fw = fwGrade ~= nil, saved = savedGrade ~= nil }
+    -- One job at a time: a saved copy the framework no longer backs is a member who left.
+    if not activeHere and fwGrade == nil and not job.supportsMultijob() then return nil end
+
+    -- ESX writes users.job_grade on its save timer and the saved copy is only refreshed on load,
+    -- so the live grade wins, then a pending grade still based on the stored one, then the store.
+    local grade
+    if activeHere then
+        grade = job.getGrade(tsrc)
+    elseif saved and saved.pending and fwGrade ~= nil and tonumber(saved.from) == fwGrade then
+        grade = savedGrade
+    else
+        grade = fwGrade or savedGrade or 0
+    end
+    return { src = tsrc, online = tsrc ~= nil, activeHere = activeHere, grade = grade, fwGrade = fwGrade, fw = fwGrade ~= nil, saved = savedGrade ~= nil }
 end
 
 ---Takes a member out of `jobName`: framework fire when they are working it now, else a pending
@@ -520,7 +566,7 @@ local function dismiss(jobName, targetCid, info)
         if info.saved then jobstore.removeSaved(targetCid, jobName) end
     else
         if info.saved then jobstore.removeSaved(targetCid, jobName) end
-        if info.fw and not society.dropMembership(targetCid, jobName) then
+        if info.fw and not society.dropMembership(targetCid, jobName, UNEMPLOYED) then
             jobstore.addPendingFire(targetCid, jobName)
         end
         if info.src then TriggerClientEvent('sd-phone:client:services:jobsChanged', info.src, {}) end
@@ -590,7 +636,7 @@ function actions.promote(src, payload)
         if not job.set(info.src, myJob, nextGrade) then return fail('services.couldNotUpdateTheirGrade', 'Could not update their grade') end
         jobstore.addSaved(targetCid, myJob, nextGrade)
     elseif info.saved then
-        jobstore.addSaved(targetCid, myJob, nextGrade, true)
+        jobstore.addSaved(targetCid, myJob, nextGrade, true, info.fwGrade)
     else
         return fail('services.playerMustOnlinePromoted', 'That player must be online to be promoted')
     end
@@ -638,7 +684,7 @@ function actions.demote(src, payload)
         if not job.set(info.src, myJob, prevGrade) then return fail('services.couldNotUpdateTheirGrade', 'Could not update their grade') end
         jobstore.addSaved(targetCid, myJob, prevGrade)
     elseif info.saved then
-        jobstore.addSaved(targetCid, myJob, prevGrade, true)
+        jobstore.addSaved(targetCid, myJob, prevGrade, true, info.fwGrade)
     else
         return fail('services.playerMustOnlineDemoted', 'That player must be online to be demoted')
     end
@@ -994,17 +1040,28 @@ function actions.reconcileJobs(src)
     srcToCid[src] = cid
 
     local activeJob = job.getName(src)
+    if activeJob and not job.supportsMultijob() then
+        jobstore.dropPendingFiresExcept(cid, activeJob)
+        jobstore.keepOnlySaved(cid, activeJob)
+    end
     if activeJob and activeJob ~= '' and not BLACKLIST[activeJob] then
         if jobstore.takePendingFire(cid, activeJob) then
-            job.set(src, UNEMPLOYED, 0)
+            if not job.set(src, UNEMPLOYED, 0) then jobstore.addPendingFire(cid, activeJob) end
         else
             local saved      = jobstore.getSaved(cid)[activeJob]
             local liveGrade  = job.getGrade(src) or 0
             local savedGrade = saved and math.floor(tonumber(saved.grade) or 0) or nil
 
             if saved and saved.pending then
-                if savedGrade ~= liveGrade then job.set(src, activeJob, savedGrade) end
-                jobstore.addSaved(cid, activeJob, savedGrade)
+                -- A pending grade decided against another grade than the one loaded now was
+                -- overtaken by a change made outside the phone; that change wins.
+                local from  = tonumber(saved.from)
+                local grade = liveGrade
+                if (from == nil or from == liveGrade)
+                    and (savedGrade == liveGrade or job.set(src, activeJob, savedGrade)) then
+                    grade = savedGrade
+                end
+                jobstore.addSaved(cid, activeJob, grade)
             elseif savedGrade ~= liveGrade then
                 jobstore.addSaved(cid, activeJob, liveGrade)
             end

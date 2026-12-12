@@ -5378,6 +5378,7 @@
     "you": "Toi",
     "youSharedLocation": "Tu as partagé ta position",
     "youWereDemoted": "Tu as été rétrogradé à {grade}.",
+    "youWereHired": "Vous avez été embauché par {company}.",
     "youWerePromoted": "Tu as été promu à {grade}."
   },
   "settings": {

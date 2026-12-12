@@ -142,6 +142,9 @@ function society.getBalance(jobName, override)
     return 0
 end
 
+---@type integer Largest balance an esx_addonaccount row holds (signed INT column).
+local ESX_ACCOUNT_MAX = 2147483647
+
 ---Credit a company's shared balance. Returns true only if the credit landed; a provider decline
 ---propagates as false. Never falls through to personal money.
 ---@param jobName string
@@ -173,10 +176,14 @@ function society.addMoney(jobName, amount, reason, override)
     elseif name == 'qbx_management' or name == 'qb-management' then
         return try(function() return exports[name]:AddMoney(jobName, amount) end)
     elseif name == 'esx_addonaccount' or name == 'esx_society' then
+        -- addon_account_data.money is a signed INT: past it esx_addonaccount either refuses the
+        -- credit (newer builds, by returning false) or keeps a balance its save can never write.
         local done = false
         pcall(function()
             TriggerEvent('esx_addonaccount:getSharedAccount', acc, function(account)
-                if account then account.addMoney(amount); done = true end
+                if account and (tonumber(account.money) or 0) + amount <= ESX_ACCOUNT_MAX then
+                    done = account.addMoney(amount) ~= false
+                end
             end)
         end)
         return done
@@ -220,8 +227,7 @@ function society.removeMoney(jobName, amount, reason, override)
         pcall(function()
             TriggerEvent('esx_addonaccount:getSharedAccount', acc, function(account)
                 if account and (tonumber(account.money) or 0) >= amount then
-                    account.removeMoney(amount)
-                    done = true
+                    done = account.removeMoney(amount) ~= false
                 end
             end)
         end)
@@ -473,12 +479,32 @@ function society.namesByCids(cids)
     return out
 end
 
----Removes a character from a job whether they are online or not. Only AI Core can, through
----RemoveOfflineJob; false everywhere else, where callers queue a fire for the next load instead.
+---Removes a character from a job whether they are online or not. AI Core does it through
+---RemoveOfflineJob; ESX by writing an offline character's users row, as esx_society does. False
+---everywhere else, where callers queue a fire for the next load instead.
 ---@param targetCid string
 ---@param jobName string
+---@param unemployedJob? string the job an ESX character is moved to
 ---@return boolean
-function society.dropMembership(targetCid, jobName)
+function society.dropMembership(targetCid, jobName, unemployedJob)
+    if framework.name == 'esx' and not aicore then
+        if not unemployedJob or player.getSourceByRealIdentifier(targetCid) then return false end
+        local function write(xPlayer)
+            if xPlayer then return false end
+            local ok, affected = pcall(MySQL.update.await,
+                'UPDATE users SET job = ?, job_grade = 0 WHERE identifier = ? AND job = ?',
+                { unemployedJob, targetCid, jobName })
+            return ok and (tonumber(affected) or 0) > 0
+        end
+        -- Held under ESX's own load/save lock where es_extended offers it, so a save of a player
+        -- who is just dropping cannot write the old job back over this one.
+        local ok, res = pcall(function()
+            return exports.es_extended:WithPlayerPersistence(targetCid, write)
+        end)
+        if ok then return res == true end
+        if not tostring(res):find('No such export', 1, true) then return false end
+        return write(nil)
+    end
     if not aicore then return false end
     local charId = aicore.charId(targetCid)
     if not charId then return false end

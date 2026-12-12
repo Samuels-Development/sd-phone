@@ -57,10 +57,18 @@ end
 ---@return boolean
 function store.takePendingFire(citizenid, job)
     if not citizenid or citizenid == '' or not job or job == '' then return false end
-    local row = MySQL.single.await('SELECT 1 AS x FROM phone_job_fires WHERE citizenid = ? AND job = ?', { citizenid, job })
-    if not row then return false end
-    MySQL.update.await('DELETE FROM phone_job_fires WHERE citizenid = ? AND job = ?', { citizenid, job })
-    return true
+    local deleted = MySQL.update.await('DELETE FROM phone_job_fires WHERE citizenid = ? AND job = ?', { citizenid, job })
+    return (tonumber(deleted) or 0) > 0
+end
+
+---Drops every pending fire a character has except the one for `keepJob`. On a framework that
+---holds one job at a time, a fire queued for a job they no longer hold was overtaken by a change
+---made outside the phone, and kept it would fire them the next time they are hired into that job.
+---@param citizenid string
+---@param keepJob string
+function store.dropPendingFiresExcept(citizenid, keepJob)
+    if not citizenid or citizenid == '' then return end
+    MySQL.update.await('DELETE FROM phone_job_fires WHERE citizenid = ? AND job <> ?', { citizenid, keepJob or '' })
 end
 
 ---Returns the set of jobs a character has a pending fire for. Non-consuming.
@@ -132,6 +140,23 @@ function store.savedJobMembers(jobName)
     return out
 end
 
+---@type table<string, true> Characters whose saved-jobs map is being read-modified-written.
+local writing = {}
+
+---Runs `fn` while no other read-modify-write of the same character's map is in flight. The map
+---is one JSON row, and two writers interleaving across an await would drop one of the changes.
+---@param citizenid string
+---@param fn fun(): any
+---@return any
+local function exclusive(citizenid, fn)
+    while writing[citizenid] do Wait(0) end
+    writing[citizenid] = true
+    local ok, res = pcall(fn)
+    writing[citizenid] = nil
+    if not ok then error(res, 0) end
+    return res
+end
+
 ---Overwrite a player's saved-jobs map (upsert).
 ---@param citizenid string
 ---@param map table
@@ -150,19 +175,25 @@ end
 ---only saved grade the next load pushes into the framework (actions.reconcileJobs). Every other
 ---write drops the mark, so a grade the framework reported is never pushed back at it. The `fw`
 ---mark (see store.syncHeld) is about membership rather than grade, so a grade write keeps it.
+---`from` is the framework grade a pending grade was decided against; the load only applies the
+---pending grade while the framework still holds that grade.
 ---@param citizenid string
 ---@param job string
 ---@param grade number
 ---@param pending? boolean
-function store.addSaved(citizenid, job, grade, pending)
-    local map = store.getSaved(citizenid)
-    local prev = map[job]
-    map[job] = {
-        grade   = math.floor(tonumber(grade) or 0),
-        pending = pending or nil,
-        fw      = type(prev) == 'table' and prev.fw or nil,
-    }
-    store.setSaved(citizenid, map)
+---@param from? number
+function store.addSaved(citizenid, job, grade, pending, from)
+    exclusive(citizenid, function()
+        local map = store.getSaved(citizenid)
+        local prev = map[job]
+        map[job] = {
+            grade   = math.floor(tonumber(grade) or 0),
+            pending = pending or nil,
+            from    = pending and tonumber(from) or nil,
+            fw      = type(prev) == 'table' and prev.fw or nil,
+        }
+        store.setSaved(citizenid, map)
+    end)
 end
 
 ---Brings a saved-jobs map in line with the jobs the framework holds for the character right now,
@@ -178,38 +209,70 @@ end
 ---@param blacklist table<string, boolean> jobs never listed
 ---@return table map the synced saved-jobs map
 function store.syncHeld(citizenid, held, blacklist)
-    local map = store.getSaved(citizenid)
-    local changed = false
-    for name, grade in pairs(held) do
-        if not blacklist[name] then
-            local prev = type(map[name]) == 'table' and map[name] or nil
-            if not prev or (prev.grade ~= grade and not prev.pending) then
-                map[name] = { grade = grade, fw = true }
-                changed = true
-            elseif not prev.fw then
-                prev.fw = true
+    return exclusive(citizenid, function()
+        local map = store.getSaved(citizenid)
+        local changed = false
+        for name, grade in pairs(held) do
+            if not blacklist[name] then
+                local prev = type(map[name]) == 'table' and map[name] or nil
+                if not prev or (prev.grade ~= grade and not prev.pending) then
+                    map[name] = { grade = grade, fw = true }
+                    changed = true
+                elseif not prev.fw then
+                    prev.fw = true
+                    changed = true
+                end
+            end
+        end
+        for name, info in pairs(map) do
+            if held[name] == nil and type(info) == 'table' and info.fw then
+                map[name] = nil
                 changed = true
             end
         end
-    end
-    for name, info in pairs(map) do
-        if held[name] == nil and type(info) == 'table' and info.fw then
-            map[name] = nil
-            changed = true
-        end
-    end
-    if changed then store.setSaved(citizenid, map) end
-    return map
+        if changed then store.setSaved(citizenid, map) end
+        return map
+    end)
+end
+
+---Edits a player's saved-jobs map in place under the per-character lock; `fn` returns true when
+---it changed the map, which is then written back.
+---@param citizenid string
+---@param fn fun(map: table): boolean|nil
+---@return table map
+function store.update(citizenid, fn)
+    return exclusive(citizenid, function()
+        local map = store.getSaved(citizenid)
+        if fn(map) then store.setSaved(citizenid, map) end
+        return map
+    end)
 end
 
 ---Removes one saved job; no-op when the job isn't saved.
 ---@param citizenid string
 ---@param job string
 function store.removeSaved(citizenid, job)
-    local map = store.getSaved(citizenid)
-    if map[job] == nil then return end
-    map[job] = nil
-    store.setSaved(citizenid, map)
+    exclusive(citizenid, function()
+        local map = store.getSaved(citizenid)
+        if map[job] == nil then return end
+        map[job] = nil
+        store.setSaved(citizenid, map)
+    end)
+end
+
+---Drops every saved job but `job`. On a framework that holds one job at a time, a saved job the
+---character is no longer working was left outside the phone.
+---@param citizenid string
+---@param job string
+function store.keepOnlySaved(citizenid, job)
+    exclusive(citizenid, function()
+        local map = store.getSaved(citizenid)
+        local changed = false
+        for name in pairs(map) do
+            if name ~= job then map[name] = nil; changed = true end
+        end
+        if changed then store.setSaved(citizenid, map) end
+    end)
 end
 
 ---List a player's pending job offers, newest first.

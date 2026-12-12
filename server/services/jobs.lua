@@ -152,19 +152,23 @@ function jobs.switch(src, payload)
     if fromJob == target then return fail('services.jobAlreadyActive', 'That job is already active') end
 
     local grade = math.floor(tonumber(info.grade) or 0)
-    local from = fromJob and map[fromJob]
-    if type(from) == 'table' and from.fw then
-        from.fw = nil
-        store.setSaved(cid, map)
-    end
+    store.update(cid, function(m)
+        local from = fromJob and m[fromJob]
+        if type(from) == 'table' and from.fw then
+            from.fw = nil
+            return true
+        end
+    end)
 
     if not job.set(src, target, grade) then
         return fail('services.couldNotSwitchJob', 'Could not switch to that job')
     end
     job.reindex(src)
     if OFF_DUTY then job.setDuty(src, false) end
-    map[target] = { grade = grade, fw = true }
-    store.setSaved(cid, map)
+    store.update(cid, function(m)
+        m[target] = { grade = grade, fw = true }
+        return true
+    end)
 
     actions.notifyRoster(fromJob)
     actions.notifyRoster(target)

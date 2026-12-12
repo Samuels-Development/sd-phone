@@ -36,20 +36,36 @@ local function oxAccount(source)
     return cid and ox.account(cid) or nil
 end
 
----Credit one of the player's framework accounts (cash, bank, ...). Returns nothing by contract;
----a no-op when the player can't be resolved.
+---ESX account balance read through a fresh getAccount call: the xPlayer handed across the
+---resource boundary is a copy, so its own fields never show a later change. Nil when the account
+---does not exist.
+---@param p table xPlayer
+---@param account string
+---@return number|nil
+local function esxBalance(p, account)
+    local acc = p.getAccount(account)
+    return acc and (tonumber(acc.money) or 0) or nil
+end
+
+---Credit one of the player's framework accounts (cash, bank, ...). False when the player can't be
+---resolved, and on ESX when the balance did not go up (ESX declines silently); nil otherwise.
 ---@param source number
 ---@param moneyType string
 ---@param amount number
 ---@param reason? string Optional reason string passed to the framework's logger.
+---@return boolean|nil added
 function money.add(source, moneyType, amount, reason)
     local p = player_mod.get(source)
-    if not p then return end
+    if not p then return false end
 
     if framework.qb then
         p.Functions.AddMoney(convertType(moneyType), amount, reason)
     elseif framework.name == 'esx' then
-        p.addAccountMoney(convertType(moneyType), amount)
+        local account = convertType(moneyType)
+        local before = esxBalance(p, account)
+        if not before then return false end
+        pcall(p.addAccountMoney, account, amount)
+        return (esxBalance(p, account) or before) > before
     elseif framework.name == 'ox' then
         if oxIsCash(moneyType) then
             require('bridge.server.inventory').add(source, 'money', amount)
@@ -76,8 +92,11 @@ function money.remove(source, moneyType, amount, reason)
     if framework.qb then
         return p.Functions.RemoveMoney(convertType(moneyType), amount, reason) ~= false
     elseif framework.name == 'esx' then
-        p.removeAccountMoney(convertType(moneyType), amount)
-        return true
+        local account = convertType(moneyType)
+        local before = esxBalance(p, account)
+        if not before then return false end
+        pcall(p.removeAccountMoney, account, amount)
+        return (esxBalance(p, account) or before) < before
     elseif framework.name == 'ox' then
         if oxIsCash(moneyType) then
             return require('bridge.server.inventory').remove(source, 'money', amount)

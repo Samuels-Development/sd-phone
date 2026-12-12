@@ -8,6 +8,11 @@ return {
     -- (configs/cases.lua AsItems).
     RequireItem = true,
 
+    -- While RequireItem is true, the server also refuses app requests from a
+    -- player who carries no phone item. Set false only if another resource
+    -- (a tablet reusing the phone apps) must reach them without one.
+    ServerItemCheck = true,
+
     -- A chat command that opens and closes the phone, as well as the keybind.
     -- 'phone' gives /phone. nil for no command.
     Command = nil,

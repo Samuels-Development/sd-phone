@@ -105,10 +105,11 @@ function job.hasAny(source, options)
 end
 
 ---True when the player is currently on `jobName` and a boss of it: QBCore/QBox check the grade's
----`isboss` flag, ESX checks grade >= esxBossGrade. Fails closed when unresolvable.
+---`isboss` flag, ESX checks grade >= esxBossGrade, or with no threshold the grade named 'boss'
+---(esx_society's own default). Fails closed when unresolvable.
 ---@param source number player server id
 ---@param jobName string
----@param esxBossGrade? integer ESX boss-grade threshold. Default 0.
+---@param esxBossGrade? integer ESX boss-grade threshold.
 ---@return boolean
 function job.isBoss(source, jobName, esxBossGrade)
     local p = player_mod.get(source)
@@ -119,7 +120,9 @@ function job.isBoss(source, jobName, esxBossGrade)
         return data ~= nil and data.name == jobName and data.isboss == true
     elseif framework.name == 'esx' then
         local data = p.job
-        return data ~= nil and data.name == jobName and (data.grade or 0) >= (esxBossGrade or 0)
+        if data == nil or data.name ~= jobName then return false end
+        if esxBossGrade == nil then return data.grade_name == 'boss' end
+        return (data.grade or 0) >= esxBossGrade
     elseif framework.name == 'ox' then
         -- ox_core has per-grade permissions rather than a boss flag, so there is nothing to read;
         -- the top grade of the group stands in, which is how QBCore's isboss behaves in practice.
@@ -163,7 +166,8 @@ local function aiSetJob(source, jobName, grade)
 end
 
 ---Set the player's job through the framework's job system. Mutating; callers own the permission
----check. Returns the framework's own verdict on QBCore, always true on ESX.
+---check. Returns the framework's own verdict on QBCore; on ESX, whose setJob returns nothing and
+---only warns on an unknown job or grade, whether the player now holds that job at that grade.
 ---@param source number player server id
 ---@param jobName string
 ---@param grade? integer Default 0.
@@ -175,7 +179,10 @@ function job.set(source, jobName, grade)
 
     if framework.aicore then return aiSetJob(source, jobName, grade) end
     if framework.qb then return p.Functions.SetJob(jobName, grade) end
-    if framework.name == 'esx' then p.setJob(jobName, grade); return true end
+    if framework.name == 'esx' then
+        p.setJob(jobName, grade)
+        return job.getName(source) == jobName and job.getGrade(source) == tonumber(grade)
+    end
     if framework.name == 'ox' then
         -- ox_core grades are 1-based and grade 0 removes the group, so a caller-defaulted 0 would
         -- silently fire the player instead of hiring them at the bottom rung.

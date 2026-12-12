@@ -8,6 +8,8 @@ local chips  = require 'server.games.chips'
 local stats  = require 'server.games.stats'
 ---@type table Casino helpers (server.games.casino.shared): identity, wager sanitiser, stats verdict.
 local shared = require 'server.games.casino.shared'
+---@type table Node crypto bridge (server.crypto): CSPRNG draws.
+local crypto = require 'server.crypto'
 
 ---@type table Slots module; the table returned at end of file. Three reels, three visible rows,
 ---five fixed paylines, resolved entirely server-side: the client sends a line bet and renders the
@@ -93,7 +95,7 @@ local function roll()
     local stops, grid = {}, { {}, {}, {} }
     for r = 1, REELS do
         local strip = STRIPS[r]
-        local stop  = math.random(1, STRIP_LEN)
+        local stop  = crypto.randomInt(1, STRIP_LEN)
         stops[r] = stop
         grid[1][r] = at(strip, stop - 1)
         grid[2][r] = at(strip, stop)

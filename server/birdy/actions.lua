@@ -560,7 +560,8 @@ function actions.purchaseVerification(source)
 
     -- Nothing here is transactional, so the charge is undone by hand if the badge write misses.
     -- Without this a player whose account vanished mid-purchase is simply out the money.
-    if store.setVerified(prof.handle, 'blue') == 0 then
+    local written, rows = pcall(store.setVerified, prof.handle, 'blue')
+    if not written or rows == 0 then
         if price > 0 then money.add(source, account, price, 'Squawk verification refund') end
         return fail('birdy.couldNotVerifyAccount', 'Could not verify this account')
     end

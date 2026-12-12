@@ -8,6 +8,8 @@ local chips  = require 'server.games.chips'
 local stats  = require 'server.games.stats'
 ---@type table Casino helpers (server.games.casino.shared): identity, wager sanitiser, stats verdict.
 local shared = require 'server.games.casino.shared'
+---@type table Node crypto bridge (server.crypto): CSPRNG draws.
+local crypto = require 'server.crypto'
 
 ---@type table Roulette module; the table returned at end of file. European single zero, 37
 ---pockets, resolved server-side. The client sends canonical bet ids only: the pocket set behind an
@@ -194,7 +196,7 @@ function roulette.spin(src, payload)
     local bal = chips.remove(cid, stake)
     if not bal then return util.fail('games.notEnoughChips', 'Not enough chips') end
 
-    local pocket = math.random(0, 36)
+    local pocket = crypto.randomInt(0, 36)
     local hits, win = {}, 0
     for i = 1, #order do
         local bet = order[i]

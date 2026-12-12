@@ -127,6 +127,15 @@ local function codeOf(id)
     return (tostring(id):gsub('^bill_', '')):sub(1, 6):upper()
 end
 
+---Puts a paid invoice back to pending after its payment fell through, logging when it stays paid
+---so the mismatch with the money can be fixed by hand.
+---@param id string invoice id
+local function revertPayment(id)
+    if not store.revertToPending(id) then
+        print(('^1[sd-phone:invoices]^0 invoice %s stays marked paid but its payment did not complete'):format(id))
+    end
+end
+
 ---Shapes one invoice row for the business's sent list.
 ---@param r table phone_service_invoices row
 ---@return table
@@ -522,7 +531,7 @@ function invoices.pay(src, payload)
 
     local code = codeOf(id)
     if not bank.removeMoney(src, amount, ('Invoice %s'):format(code)) then
-        store.revertToPending(id)
+        revertPayment(id)
         return fail('services.couldNotTakeFromAccount', 'Could not take that from your account')
     end
 
@@ -566,9 +575,13 @@ function invoices.pay(src, payload)
     end
 
     if not credited then
-        -- Payout leg failed: refund the payer and put the invoice back to pending.
-        bank.addMoney(src, amount, 'Invoice refund')
-        store.revertToPending(id)
+        -- Payout leg failed: refund the payer and put the invoice back to pending. When the refund
+        -- fails too the invoice stays paid, so it cannot be charged twice, and is logged.
+        if bank.addMoney(src, amount, 'Invoice refund') then
+            revertPayment(id)
+        else
+            print(('^1[sd-phone:invoices]^0 refund of $%d to %s for invoice %s failed; invoice left paid'):format(amount, cid, id))
+        end
         return fail('services.couldNotCompletePayment', 'Could not complete the payment')
     end
 

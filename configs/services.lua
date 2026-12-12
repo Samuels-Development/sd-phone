@@ -5,8 +5,9 @@
 return {
     -- ESX-ONLY fallback. On QBCore/QBox boss status is read from the grade's
     -- `isboss` flag and this is ignored. On ESX (no isboss flag) it's the minimum
-    -- grade treated as a boss when a company has no own `bossGrade`.
-    DefaultBossGrade = 3,
+    -- grade treated as a boss when a company has no own `bossGrade`. Left unset,
+    -- only the grade named 'boss' is a boss, which is what esx_society checks.
+    -- DefaultBossGrade = 4,
 
     -- Job a fired employee is reset to (QBCore/QBox and ESX both use 'unemployed').
     UnemployedJob = 'unemployed',
@@ -49,7 +50,8 @@ return {
     -- and the first to answer takes it. Give any company a number to make it
     -- reachable; leave canCall false and it stays directory-only.
     -- `bossGrade` is an ESX-ONLY fallback (overrides DefaultBossGrade for this
-    -- company); QBCore/QBox ignore it and use the grade's isboss flag.
+    -- company); QBCore/QBox ignore it and use the grade's isboss flag. Grade
+    -- numbers differ between ESX job packs, so none is set below.
     -- `commission` is an OPTIONAL fraction 0.0-1.0 of a paid business invoice
     -- that goes to the sending employee, with the remainder going to the society
     -- account (the two always sum to the invoice amount, so no money is minted).
@@ -65,7 +67,6 @@ return {
             emoji = '🚓',
             canCall = true,
             callNumber = '911',
-            bossGrade = 3,
             coords = { x = 425.1, y = -979.5, z = 30.7 },
         },
         {
@@ -76,7 +77,6 @@ return {
             emoji = '🚑',
             canCall = true,
             callNumber = '912',
-            bossGrade = 3,
             coords = { x = 307.7, y = -1433.4, z = 29.9 },
         },
         {
@@ -86,7 +86,6 @@ return {
             color = '#3A3A3C',
             emoji = '⚙️',
             canCall = false,
-            bossGrade = 2,
             commission = 0.1,
             coords = { x = -347.3, y = -133.8, z = 39.0 },
         },
@@ -97,7 +96,6 @@ return {
             color = '#27AE60',
             emoji = '🚕',
             canCall = false,
-            bossGrade = 2,
             commission = 0.15,
             coords = { x = 895.7, y = -179.3, z = 74.7 },
         },

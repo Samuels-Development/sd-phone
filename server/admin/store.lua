@@ -1,6 +1,6 @@
 ---@type table Framework detection (bridge.shared.framework): name ('qb'|'esx').
 local framework = require 'bridge.shared.framework'
----@type table Shared server helpers (server.util): digits + index bootstrap.
+---@type table Shared server helpers (server.util): digits, truthy.
 local util = require 'server.util'
 ---@type table|nil AI Core helpers (bridge.server.aicore): names and search; nil on every other framework.
 local aicore = framework.aicore and require 'bridge.server.aicore' or nil
@@ -27,7 +27,8 @@ local BIRDY_HANDLES_FOR_CID = [[
     WHERE a.app = 'birdy' AND s.citizenid = ?
 ]]
 
----Creates the audit table and the phone-number search index idempotently.
+---Creates the audit table idempotently. The phone-number index it searches by belongs to the
+---settings store, which owns phone_settings.
 function store.ensureSchema()
     MySQL.query.await([[
         CREATE TABLE IF NOT EXISTS phone_admin_audit (
@@ -42,7 +43,6 @@ function store.ensureSchema()
             INDEX idx_admin_audit_target (target_cid)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     ]])
-    util.ensureIndex('phone_settings', 'idx_phone_settings_number', '(phone_number)')
 end
 
 ---Appends one audit row. Never throws; a failed insert only prints.
