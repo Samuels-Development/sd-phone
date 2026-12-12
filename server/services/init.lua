@@ -33,6 +33,12 @@ CreateThread(function()
         return
     end
     boot.schemaReady()
+
+    -- Players already loaded when the resource (re)starts never fire the load event again.
+    for _, id in ipairs(GetPlayers()) do
+        local ok, rerr = pcall(actions.reconcileJobs, tonumber(id))
+        if not ok then print(('^1[sd-phone:services]^0 reconcile of player %s failed: %s'):format(id, tostring(rerr))) end
+    end
 end)
 
 -- Reconciles phone-managed offline job changes when a player loads in (actions.reconcileJobs).
