@@ -5824,6 +5824,7 @@
     "you": "You",
     "youSharedLocation": "You shared your location",
     "youWereDemoted": "You were demoted to {grade}.",
+    "youWereHired": "You were hired by {company}.",
     "youWerePromoted": "You were promoted to {grade}."
   },
   "settings": {

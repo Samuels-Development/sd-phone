@@ -83,6 +83,8 @@ local REPLY_MAX = 30
 ---@type integer Thread opens one viewer may register per window. Marking read costs a thread-
 ---existence SELECT on any key the company whitelist misses, so the endpoint still needs a ceiling.
 local READ_MAX = 90
+---@type number How close, in metres, a boss must stand to hire on a single-job framework.
+local HIRE_RANGE <const> = 10.0
 
 
 
@@ -193,6 +195,7 @@ local function buildMyCompany(src)
         end
 
         local fired  = jobstore.pendingFireCids(myJob)
+        local multijob = job.supportsMultijob()
         local roster = {}
         for _, ecid in ipairs(order) do
             if fired[ecid] then goto continue end
@@ -203,7 +206,9 @@ local function buildMyCompany(src)
             if st and st.name == myJob then
                 local d = st.duty
                 status = (d == nil or d) and 'duty' or 'offduty'
-                grade  = r.fwGrade or r.savedGrade or 0
+                grade  = job.getGrade(esrc)
+            elseif not multijob and r.fwGrade == nil then
+                goto continue
             else
                 status = 'away'
                 grade  = r.savedGrade or r.fwGrade or 0
@@ -415,7 +420,9 @@ function actions.deposit(src, payload)
         return fail('services.couldNotTakeFromAccount', 'Could not take that from your account')
     end
     if not society.addMoney(myJob, amount, 'Phone deposit') then
-        bank.addMoney(src, amount, 'Deposit refund')
+        if bank.addMoney(src, amount, 'Deposit refund') == false then
+            print(('^1[sd-phone:services]^0 deposit refund of %d to player %d failed after the %s account refused it'):format(amount, src, myJob))
+        end
         return fail('services.couldNotReachCompanyAccount', 'Could not reach the company account')
     end
     return ok({ myCompany = buildMyCompany(src) })
@@ -465,6 +472,32 @@ function actions.hire(src, payload)
     local targetCid = player.getRealIdentifier(targetId)
     if not targetCid then return fail('services.noPlayerWithIdOnline', 'No player with that ID is online') end
     if targetCid == cid then return fail('services.canTHireYourself', "You can't hire yourself") end
+
+    -- Without the Jobs tab an offer could never be accepted, so the hire applies at once, as
+    -- esx_society does.
+    if not job.supportsMultijob() then
+        local current = job.getName(targetId)
+        if current == myJob then return fail('services.theyAlreadyWorkHere', 'They already work here') end
+        -- Hiring replaces their job outright, so only someone without one, standing next to the
+        -- boss, can be taken on; nobody is pulled out of another company from across the map.
+        if current and not BLACKLIST[current] then return fail('services.noPlayerWithIdOnline', 'No player with that ID is online') end
+        local a, b = GetPlayerPed(src), GetPlayerPed(targetId)
+        if a == 0 or b == 0 or #(GetEntityCoords(a) - GetEntityCoords(b)) > HIRE_RANGE then
+            return fail('services.noPlayerWithIdOnline', 'No player with that ID is online')
+        end
+        if not job.set(targetId, myJob, grade) then return fail('services.couldNotUpdateTheirGrade', 'Could not update their grade') end
+        jobstore.addSaved(targetCid, myJob, grade)
+        TriggerClientEvent('sd-phone:client:notify', targetId, {
+            app = 'services', appId = 'services', title = label,
+            bodyKey = 'services.youWereHired', body = ('You were hired by %s.'):format(label),
+            bodyVars = { company = label },
+            time = 'now',
+        })
+        TriggerClientEvent('sd-phone:client:services:jobsChanged', targetId, {})
+        actions.notifyRoster(myJob)
+        return ok({ myCompany = buildMyCompany(src) })
+    end
+
     if jobstore.getSaved(targetCid)[myJob] then return fail('services.theyAlreadyWorkHere', 'They already work here') end
 
     jobstore.addInvite({
@@ -504,6 +537,8 @@ local function memberInfo(myJob, targetCid)
 
     local tsrc       = player.getSourceByRealIdentifier(targetCid)
     local activeHere = tsrc ~= nil and job.getName(tsrc) == myJob
+    -- One job at a time: a saved copy the framework no longer backs is a member who left.
+    if not activeHere and fwGrade == nil and not job.supportsMultijob() then return nil end
 
     -- ESX writes users.job_grade on its save timer and the saved copy is only refreshed on load,
     -- so the live grade wins, then a pending grade still based on the stored one, then the store.
@@ -1005,7 +1040,10 @@ function actions.reconcileJobs(src)
     srcToCid[src] = cid
 
     local activeJob = job.getName(src)
-    if activeJob and not job.supportsMultijob() then jobstore.dropPendingFiresExcept(cid, activeJob) end
+    if activeJob and not job.supportsMultijob() then
+        jobstore.dropPendingFiresExcept(cid, activeJob)
+        jobstore.keepOnlySaved(cid, activeJob)
+    end
     if activeJob and activeJob ~= '' and not BLACKLIST[activeJob] then
         if jobstore.takePendingFire(cid, activeJob) then
             if not job.set(src, UNEMPLOYED, 0) then jobstore.addPendingFire(cid, activeJob) end
