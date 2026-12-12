@@ -1,6 +1,8 @@
 ---@type table Company inbox store module; the table returned at end of file.
 local store = {}
 
+local util = require 'server.util'
+
 ---Creates the company-inbox tables: one flat message table keyed by (job, citizen_number) and a
 ---per-(viewer, thread) read-state table.
 function store.ensureSchema()
@@ -20,11 +22,10 @@ function store.ensureSchema()
             INDEX idx_cit (citizen_number, created_at)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     ]])
-    MySQL.query.await([[
-        ALTER TABLE phone_service_messages
-            ADD COLUMN IF NOT EXISTS kind VARCHAR(16) NOT NULL DEFAULT 'text',
-            ADD COLUMN IF NOT EXISTS meta TEXT NULL
-    ]])
+    util.ensureColumns('phone_service_messages', {
+        kind = "kind VARCHAR(16) NOT NULL DEFAULT 'text'",
+        meta = 'meta TEXT NULL',
+    })
 
     MySQL.query.await([[
         CREATE TABLE IF NOT EXISTS phone_service_msg_reads (
@@ -37,7 +38,6 @@ function store.ensureSchema()
     ]])
 end
 
-local util = require 'server.util'
 local function newId() return util.newId(7) end
 store.newId = newId
 
