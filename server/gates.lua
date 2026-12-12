@@ -440,14 +440,15 @@ exports('hasAppUnlock', function(source, appId)
     return gates.isUnlocked(source, appId)
 end)
 
----/appunlock <grant|revoke> <app> [target] - manages a permanent unlock. Acting on anyone but
----yourself needs the same aces as the admin panel.
+---/appunlock <grant|revoke> <app> [target] - manages a permanent unlock. Console or the admin
+---panel's aces only: a self-grant would skip every consume gate (racing_usb and the like).
 lib.addCommand('appunlock', {
     help = 'Grant or revoke a permanently unlocked phone app',
+    restricted = 'group.admin',
     params = {
         { name = 'action', type = 'string', help = 'grant or revoke' },
         { name = 'app',    type = 'string', help = 'App id, as configs/apps.lua or addCustomApp names it' },
-        { name = 'target', type = 'playerId', help = 'Target player (defaults to yourself; admins only)', optional = true },
+        { name = 'target', type = 'playerId', help = 'Target player (defaults to yourself)', optional = true },
     },
 }, function(source, args)
     local action = args.action:lower()
@@ -455,10 +456,11 @@ lib.addCommand('appunlock', {
         return notify.to(source, 'Use grant or revoke', 'error')
     end
 
-    local target = args.target or source
-    if target ~= source and not permissions.isAllowed(source) then
-        return notify.to(source, 'You may only manage your own apps', 'error')
+    if source ~= 0 and not permissions.isAllowed(source) then
+        return notify.to(source, 'You do not have permission to manage app unlocks', 'error')
     end
+
+    local target = args.target or source
     if target == 0 then
         return print('^1[sd-phone]^0 appunlock needs a target player id from the console.')
     end
