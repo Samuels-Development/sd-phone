@@ -13,14 +13,66 @@ local inv       = require 'bridge.server.inventory'
 ---@type table Shared server helpers (server.util): the failure envelope a crashed handler answers with.
 local util      = require 'server.util'
 
+---@type string[] Callback name prefixes that answer a player with no phone item: opening and
+---buying a phone, payphones, phone cases, the admin panel, the tablet/MDT terminals, and the world
+---side of racing and vehicle keys.
+local NO_PHONE_PREFIXES <const> = {
+    'sd-phone:server:phone:resolveOpen',
+    'sd-phone:server:carriesPhone',
+    'sd-phone:server:compat:selfHasPhone',
+    'sd-phone:server:compat:selfNumber',
+    'sd-phone:server:compat:qs:self',
+    'sd-phone:server:compat:gks:self',
+    'sd-phone:server:compat:gks:inCall',
+    'sd-phone:server:phonestore:',
+    'sd-phone:server:groups:activeId',
+    'sd-phone:server:groups:exportView',
+    'sd-phone:server:payphone:',
+    'sd-phone:server:call:hangup',
+    'sd-phone:server:cases:',
+    'sd-phone:server:admin:',
+    'sd-phone:server:lbtablet:',
+    'sd-phone:server:mdt:',
+    'sd-phone:server:settings:get',
+    'sd-phone:server:garages:setLock',
+    'sd-phone:server:racing:boards',
+    'sd-phone:server:racing:join',
+    'sd-phone:server:racing:leave',
+    'sd-phone:server:racing:notStarted',
+    'sd-phone:server:racing:personalBest',
+    'sd-phone:server:racing:trackRoute',
+    'sd-phone:server:racing:trialStart',
+    'sd-phone:server:racing:trialFinish',
+    'sd-phone:server:racing:createTrack',
+}
+
+---Whether a callback must check the caller carries a phone item (Phone.RequireItem). The client's
+---own gate is only the keybind, so without this a modified client reaches every app phoneless.
+---@param name string callback name
+---@return boolean
+local function needsPhone(name)
+    if (config.Phone or {}).ServerItemCheck == false then return false end
+    if type(name) ~= 'string' or not name:find('^sd%-phone:server:') then return false end
+    for i = 1, #NO_PHONE_PREFIXES do
+        local prefix = NO_PHONE_PREFIXES[i]
+        if name:sub(1, #prefix) == prefix then return false end
+    end
+    return true
+end
+
 -- Every callback handler the app modules register below runs under pcall. A handler that throws
 -- (a schema mismatch, a nil field) would otherwise never resolve, and the phone would spin on
 -- the promise until ox_lib's timeout instead of showing an error.
 do
     local register = lib.callback.register
     lib.callback.register = function(name, handler)
-        return register(name, function(...)
-            local results = table.pack(pcall(handler, ...))
+        local gated = needsPhone(name)
+        return register(name, function(src, ...)
+            if gated then
+                local okCarry, carrying = pcall(util.carriesPhone, src)
+                if not (okCarry and carrying) then return util.fail('sim.noPhone', 'No phone.') end
+            end
+            local results = table.pack(pcall(handler, src, ...))
             if results[1] then return table.unpack(results, 2, results.n) end
             print(('^1[sd-phone] callback %s failed: %s^0'):format(tostring(name), tostring(results[2])))
             return util.fail('common.serverError', 'Something went wrong')

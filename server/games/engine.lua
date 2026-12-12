@@ -39,6 +39,8 @@ local inGame  = {}
 local nextLobby = 0
 
 local util = require 'server.util'
+---@type table Node crypto bridge (server.crypto): CSPRNG draws.
+local crypto = require 'server.crypto'
 local ok, fail = util.ok, util.fail
 local function newId() return util.newId(7) end
 ---@return string lobbyId next sequential lobby id ('lb1', 'lb2', ...)
@@ -705,7 +707,7 @@ lib.callback.register('sd-phone:server:games:startLobby', function(src, payload)
     end
 
     local hostSide = lobby.side
-    if hostSide == 'random' then hostSide = (math.random(2) == 1) and sides[1] or sides[2] end
+    if hostSide == 'random' then hostSide = (crypto.randomInt(1, 2) == 1) and sides[1] or sides[2] end
     local oppSide = otherSide(game, hostSide)
 
     local gameId = newId()
@@ -717,7 +719,7 @@ lib.callback.register('sd-phone:server:games:startLobby', function(src, payload)
         cids    = { [hostSide] = cidOf(hostSrc), [oppSide] = cidOf(oppSrc) },
         names   = { [hostSide] = nameOf(hostSrc), [oppSide] = nameOf(oppSrc) },
     }
-    g.state = rules.new(sides, { now = GetGameTimer, random = math.random, limitMs = limitMs and limitMs + LATE_MS })
+    g.state = rules.new(sides, { now = GetGameTimer, random = function(n) return crypto.randomInt(1, n) end, limitMs = limitMs and limitMs + LATE_MS })
     games[gameId] = g
     lobby.gameId = gameId
     lobby.starting = nil

@@ -5,6 +5,8 @@ local store = {}
 
 local config   = require 'configs.config'
 local settings = require 'server.settings.store'
+---@type table Node crypto bridge (server.crypto): CSPRNG draws.
+local crypto = require 'server.crypto'
 
 ---@type string Validated lb-phone table prefix. Falls back to the default when the configured
 ---value is not a plain identifier.
@@ -1073,7 +1075,7 @@ local PW_CHARS = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 local function newPassword()
     local out = {}
     for i = 1, 12 do
-        local n = math.random(1, #PW_CHARS)
+        local n = crypto.randomInt(1, #PW_CHARS)
         out[i] = PW_CHARS:sub(n, n)
     end
     return table.concat(out)

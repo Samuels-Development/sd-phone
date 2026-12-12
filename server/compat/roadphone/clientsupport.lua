@@ -1,7 +1,7 @@
 ---@type table Player bridge (bridge.server.player): identity + display name for the acting caller.
 local player = require 'bridge.server.player'
----@type table Mail compat module (server.compat.roadphone.mail): the offline-mail delivery path.
-local mail = require 'server.compat.roadphone.mail'
+---@type table Shared shim helpers (server.compat.roadphone.shared): warn-once breadcrumbs.
+local shim = require 'server.compat.roadphone.shared'
 ---@type table Dispatch compat module (server.compat.roadphone.dispatch): the job fan-out.
 local dispatch = require 'server.compat.roadphone.dispatch'
 ---@type table Contacts compat module (server.compat.roadphone.contacts): the give-details path.
@@ -48,13 +48,11 @@ RegisterNetEvent('sd-phone:server:compat:roadphone:mailSelf', function(mailData)
     })
 end)
 
----Backs the client sendMailOffline export, which takes the same arguments as the server one.
----@param identifier string framework per-character id
----@param mailData table { senderMail, subject, message, button? }
-RegisterNetEvent('sd-phone:server:compat:roadphone:mailOffline', function(identifier, mailData)
-    local src = source
-    if not allowed(src, 'roadphone:mailOffline') then return end
-    mail.sendOffline(identifier, mailData)
+---Backs the client sendMailOffline export. Always refused: the payload names both the mailbox and
+---the sender, so honouring a client would let any player write mail into any mailbox. Server
+---scripts reach the same path through the server sendMailOffline export.
+RegisterNetEvent('sd-phone:server:compat:roadphone:mailOffline', function()
+    shim.warnOnce('event.mailOffline.client', 'the client sendMailOffline export was called and refused: it names its own recipient and sender, so a client origin would let any player write mail into any mailbox. Call the server sendMailOffline export instead.')
 end)
 
 ---Backs the client sendDispatch export, which carries no source and no coordinates. The caller's

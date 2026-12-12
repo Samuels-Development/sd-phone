@@ -48,60 +48,64 @@ local function actingSource(net, claimed, key)
     return (trusted and GetPlayerName(trusted)) and trusted or nil, true
 end
 
+---Whether the event being handled came from a server-side trigger rather than from a player's
+---client. The events below that name their own recipients or sender refuse a client origin.
+---@param net any the ambient event source
+---@return boolean
+local function fromServer(net)
+    local n = tonumber(net) or 0
+    return n <= 0 or GetPlayerName(n) == nil
+end
+
+---Logs once that a server-only event was triggered by a client, and refuses it.
+---@param name string RoadPhone event name
+---@param why string what a client origin would let a player do
+local function refuseClient(name, why)
+    shim.warnOnce('event.' .. name .. '.client', ('%s was triggered by a player\'s client and refused: %s. Trigger it from a server script.'):format(name, why))
+end
+
 ---roadphone:sendDispatch(claimedSource, message, job, coords?, anonym?, image?, deathcause?): the
 ---backing handler for the sendDispatch export. An anonymous dispatch drops the sender's name.
 RegisterNetEvent('roadphone:sendDispatch', function(claimedSource, message, job, coords, anonym, image)
-    local net = source
-    local clientOrigin = tonumber(net) and tonumber(net) > 0 and GetPlayerName(tonumber(net)) ~= nil
-    local src, allowed = actingSource(net, claimedSource, 'roadphone:sendDispatch')
-    if not allowed then return end
+    if not fromServer(source) then
+        return refuseClient('roadphone:sendDispatch', 'it banners every member of a job the caller names, optionally anonymously')
+    end
+    local src = actingSource(source, claimedSource, 'roadphone:sendDispatch')
 
     local sender = (anonym ~= true and src) and player.getName(src) or 'Dispatch'
-    local cid = src and player.getIdentifier(src) or nil
-    if clientOrigin then
-        image = mediaGuard.photo(cid, image)
-    else
-        image = mediaGuard.https(image)
-    end
-    dispatch.send(job, sender, message, coords, image)
+    dispatch.send(job, sender, message, coords, mediaGuard.https(image))
 end)
 
 ---roadphone:addBankTransfer(senderIban, receiverIban, reason, amount, endamount): the backing
 ---handler for the addBankTransaction export, routed through the same synthesised-IBAN registry.
 RegisterNetEvent('roadphone:addBankTransfer', function(senderIban, receiverIban, reason, amount)
-    local _, allowed = actingSource(source, nil, 'roadphone:addBankTransfer')
-    if not allowed then return end
+    if not fromServer(source) then
+        return refuseClient('roadphone:addBankTransfer', 'it writes a transaction line between any two accounts')
+    end
     bank.addTransaction(senderIban, receiverIban, reason, amount)
 end)
 
 ---roadphone:roaddrop:receive(data): the backing handler for sendRoadDrop. `data.playerId` names the
 ---recipient, so it is folded into the export's own targetPlayers list.
 RegisterNetEvent('roadphone:roaddrop:receive', function(data)
-    local net = source
-    local clientOrigin = tonumber(net) and tonumber(net) > 0 and GetPlayerName(tonumber(net)) ~= nil
-    local src, allowed = actingSource(net, nil, 'roadphone:roaddrop')
-    if not allowed or type(data) ~= 'table' then return end
-
-    local cid = src and player.getIdentifier(src) or nil
-    local image
-    if clientOrigin then
-        image = mediaGuard.photo(cid, data.picturelink)
-    else
-        image = mediaGuard.https(data.picturelink)
+    if not fromServer(source) then
+        return refuseClient('roadphone:roaddrop:receive', 'it banners any list of players under any sender')
     end
+    if type(data) ~= 'table' then return end
 
     social.drop({
         sender        = data.sender or 'RoadDrop',
         message       = data.message,
-        image         = image,
+        image         = mediaGuard.https(data.picturelink),
         targetPlayers = data.playerId and { data.playerId } or data.targetPlayers,
     })
 end)
 
 ---roadphone:receiveMail:offline(identifier, mailData): the backing handler for sendMailOffline.
 RegisterNetEvent('roadphone:receiveMail:offline', function(identifier, mailData)
-    local _, allowed = actingSource(source, nil, 'roadphone:receiveMail')
-    if not allowed then return end
+    if not fromServer(source) then
+        return refuseClient('roadphone:receiveMail:offline', 'it writes mail into any mailbox under any sender')
+    end
     mail.sendOffline(identifier, mailData)
 end)
 

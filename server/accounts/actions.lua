@@ -20,6 +20,8 @@ local MAIL_DOMAIN = config.Mail.Domain
 local actions     = {}
 
 local util = require 'server.util'
+---@type table Node crypto bridge (server.crypto): CSPRNG draws.
+local crypto = require 'server.crypto'
 local ok, fail, digits, trim = util.ok, util.fail, util.digits, util.trim
 
 
@@ -626,7 +628,7 @@ function actions.requestReset(source, payload)
     local acc, channel = resolveRecovery(app, identity)
     if not acc then return ok({}) end
 
-    local code = ('%06d'):format(math.random(0, 999999))
+    local code = ('%06d'):format(crypto.randomInt(0, 999999))
     local sent
     if channel == 'email' then
         sent = delivery.sendCodeEmail(acc.email, app, code)
