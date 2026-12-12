@@ -57,10 +57,18 @@ end
 ---@return boolean
 function store.takePendingFire(citizenid, job)
     if not citizenid or citizenid == '' or not job or job == '' then return false end
-    local row = MySQL.single.await('SELECT 1 AS x FROM phone_job_fires WHERE citizenid = ? AND job = ?', { citizenid, job })
-    if not row then return false end
-    MySQL.update.await('DELETE FROM phone_job_fires WHERE citizenid = ? AND job = ?', { citizenid, job })
-    return true
+    local deleted = MySQL.update.await('DELETE FROM phone_job_fires WHERE citizenid = ? AND job = ?', { citizenid, job })
+    return (tonumber(deleted) or 0) > 0
+end
+
+---Drops every pending fire a character has except the one for `keepJob`. On a framework that
+---holds one job at a time, a fire queued for a job they no longer hold was overtaken by a change
+---made outside the phone, and kept it would fire them the next time they are hired into that job.
+---@param citizenid string
+---@param keepJob string
+function store.dropPendingFiresExcept(citizenid, keepJob)
+    if not citizenid or citizenid == '' then return end
+    MySQL.update.await('DELETE FROM phone_job_fires WHERE citizenid = ? AND job <> ?', { citizenid, keepJob or '' })
 end
 
 ---Returns the set of jobs a character has a pending fire for. Non-consuming.
@@ -150,16 +158,20 @@ end
 ---only saved grade the next load pushes into the framework (actions.reconcileJobs). Every other
 ---write drops the mark, so a grade the framework reported is never pushed back at it. The `fw`
 ---mark (see store.syncHeld) is about membership rather than grade, so a grade write keeps it.
+---`from` is the framework grade a pending grade was decided against; the load only applies the
+---pending grade while the framework still holds that grade.
 ---@param citizenid string
 ---@param job string
 ---@param grade number
 ---@param pending? boolean
-function store.addSaved(citizenid, job, grade, pending)
+---@param from? number
+function store.addSaved(citizenid, job, grade, pending, from)
     local map = store.getSaved(citizenid)
     local prev = map[job]
     map[job] = {
         grade   = math.floor(tonumber(grade) or 0),
         pending = pending or nil,
+        from    = pending and tonumber(from) or nil,
         fw      = type(prev) == 'table' and prev.fw or nil,
     }
     store.setSaved(citizenid, map)
