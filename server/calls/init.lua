@@ -61,6 +61,21 @@ AddEventHandler('playerDropped', function()
     actions.onDrop(source)
 end)
 
+---@type table Framework detection (bridge.shared.framework): which unload event to listen for.
+local framework = require 'bridge.shared.framework'
+---@type string|nil The framework's server event for a character logging out without disconnecting.
+local UNLOAD_EVENT = framework.qb and 'QBCore:Server:OnPlayerUnload'
+    or ({ esx = 'esx:playerLogout', ox = 'ox:playerLogout', nd = 'ND:characterUnloaded' })[framework.name]
+
+-- A character logout fires no playerDropped, so without this a player who switches character
+-- mid-ring stays in the call and everyone they were ringing keeps ringing.
+if UNLOAD_EVENT then
+    AddEventHandler(UNLOAD_EVENT, function(src)
+        src = tonumber(src)
+        if src then actions.onDrop(src) end
+    end)
+end
+
 ---@type integer Bound on how many export-supplied recipients are scanned.
 local MAX_MEMBER_SCAN = 64
 ---@type integer Cap on an export-supplied group-call display name.

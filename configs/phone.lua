@@ -627,6 +627,11 @@ return {
         Debug = false,       -- F8 log of DUI start-up and each tap (x,y + element)
     },
 
+    -- Seconds an incoming call rings before the server ends it as unanswered. Covers 1:1 calls,
+    -- company lines, payphone-to-phone calls and conference invites. false rings until someone
+    -- answers, declines or hangs up.
+    RingTimeout = 45,
+
     -- Let nearby players HEAR your phone ring. Your ringtone is played by each nearby player's own
     -- phone UI at a volume set by how far away they are, so no audio is streamed and no extra
     -- resource is needed: every client already has the bundled ringtones in its build.
