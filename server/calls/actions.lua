@@ -933,7 +933,11 @@ function actions.answerBoothRing(source, channel)
     setVoice(source, ring.channel)
     TriggerClientEvent('sd-phone:client:call:connected', ring.caller.src, { channel = ring.channel })
 
-    TriggerEvent('sd-phone:server:call:started', eventCall(sessions[ring.channel]))
+    -- Server-local lifecycle event: the booth was picked up. The session is born active, so this
+    -- is `answered` and never `started`, which would publish the answerer as ringing.
+    local call = eventCall(sessions[ring.channel])
+    call.startedAt = sessions[ring.channel].startedAt
+    TriggerEvent('sd-phone:server:call:answered', call)
 
     return ok({ channel = ring.channel, number = ring.boothNumber, callerName = ring.caller.name })
 end
