@@ -109,6 +109,18 @@ if cfg.Enabled ~= false then
     end)
 end
 
+---A player leaving this client's scope takes their state bag with them, and no change handler
+---fires for it. A ring cleared while they are away would never be heard about, so the ring is
+---dropped here; if they come back still ringing the bag is sent again and the handler above
+---picks it up. Also fires when they disconnect.
+---@param src number|string server id of the player who left scope
+AddEventHandler('onPlayerDropped', function(src)
+    src = tonumber(src)
+    if not src or not ringing[src] then return end
+    ringing[src] = nil
+    push()
+end)
+
 ---A phone left ringing when the resource stops would keep playing on every listener's page, since
 ---nothing else clears it.
 AddEventHandler('onResourceStop', function(resource)
