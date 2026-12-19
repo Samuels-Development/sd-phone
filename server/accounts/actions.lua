@@ -773,6 +773,17 @@ local function saveVault(cid, app, payload)
     local phone = digits(payload.phone)
     if #phone > 20 then return fail('accounts.phoneNumberLooksInvalid', 'That phone number looks invalid') end
 
+    -- A login for a real account must carry its current password. store.syncVaultPassword writes a
+    -- changed password into every row with the same app and username, so a row saved without this
+    -- check would later receive the owner's new password.
+    local acc = store.getAccount(app, username)
+    if acc and not actions.allowGuessOn(app, acc.username) then
+        return fail('accounts.tooManyAttemptsTryAgain', 'Too many attempts. Try again shortly')
+    end
+    if acc and not actions.verifyPassword(acc, password) then
+        return fail('accounts.currentPasswordIncorrect', 'Current password is incorrect')
+    end
+
     store.saveVaultEntry(cid, app, username, password,
         email ~= '' and email or nil,
         phone ~= '' and phone or nil)
