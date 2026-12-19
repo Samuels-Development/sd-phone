@@ -193,7 +193,7 @@ local function serializeMessage(row, viewerNumber, viewerCid, reactionsByMid)
         body = row.body or '',
         kind = row.kind or 'text',
         ts   = (tonumber(row.created_at) or 0) * 1000,
-        read = (tonumber(row.is_read) or 0) == 1,
+        read = util.truthy(row.is_read),
     }
     if meta.gifUrl   then msg.gifUrl   = meta.gifUrl end
     if meta.amount   then msg.amount   = meta.amount end
@@ -426,7 +426,9 @@ function actions.list(source)
 end
 
 ---Full history for one conversation, with reactions. Fetched when the player opens a thread,
----since actions.list only carries each thread's last line. Read-only.
+---since actions.list only carries each thread's last line. Marks the thread read before loading it:
+---the app sends markRead and this fetch together, and rows read before that UPDATE lands would put
+---the unread dot back.
 ---@param source number
 ---@param payload { id: string }|nil
 ---@return table result { success, data = { conversation } }
@@ -440,6 +442,7 @@ function actions.thread(source, payload)
 
     local myNumber   = digits(settings.ensurePhoneNumber(cid) or '')
     local contactMap = contactMapFor(cid)
+    store.markThreadRead(cid, conversation)
     local rows       = store.threadMessages(cid, conversation, cfg.MessagesPerThread)
 
     return ok({ conversation = buildConversation(cid, myNumber, conversation, rows, contactMap) })
