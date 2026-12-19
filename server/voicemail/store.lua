@@ -18,7 +18,7 @@ function store.ensureSchema()
             `listened`    TINYINT(1)   NOT NULL DEFAULT 0,
             `created_at`  BIGINT       NOT NULL,
             KEY `owner_cid` (`owner_cid`)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     ]])
 
     -- The two reads on the hot path are "newest first for this mailbox" and "how many are

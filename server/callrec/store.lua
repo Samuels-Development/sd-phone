@@ -20,7 +20,7 @@ function store.ensureSchema()
             `created_at`  BIGINT       NOT NULL,
             KEY `citizenid` (`citizenid`),
             KEY `created_at` (`created_at`)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     ]])
 
     -- Back-filled rather than added to the CREATE above, so a server that already stored

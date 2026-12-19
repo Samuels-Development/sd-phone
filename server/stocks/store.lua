@@ -14,7 +14,7 @@ function store.ensureSchema()
             `cash`       DECIMAL(18,2) NOT NULL DEFAULT 0,
             `updated_at` BIGINT        NOT NULL,
             PRIMARY KEY (`citizenid`)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     ]])
     MySQL.query.await([[
         CREATE TABLE IF NOT EXISTS `phone_stock_holdings` (
@@ -25,7 +25,7 @@ function store.ensureSchema()
             `updated_at` BIGINT        NOT NULL,
             PRIMARY KEY (`citizenid`, `symbol`),
             KEY `citizenid` (`citizenid`)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     ]])
     MySQL.query.await([[
         CREATE TABLE IF NOT EXISTS `phone_stock_prices` (
@@ -34,7 +34,7 @@ function store.ensureSchema()
             `history`    LONGTEXT      NULL,
             `updated_at` BIGINT        NOT NULL,
             PRIMARY KEY (`symbol`)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     ]])
     util.ensureIndex('phone_stock_holdings', 'idx_stock_holdings_symbol', '(symbol, quantity)')
 end

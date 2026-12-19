@@ -18,7 +18,7 @@ function store.ensureSchema()
             `created_at`   BIGINT       NOT NULL,
             KEY `citizenid` (`citizenid`),
             KEY `created_at` (`created_at`)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     ]])
 
     -- The primary key is an auto-increment, so INSERT IGNORE has nothing to collide with and a
