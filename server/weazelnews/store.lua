@@ -31,7 +31,7 @@ function store.ensureSchema()
             KEY `created_at` (`created_at`),
             KEY `featured` (`featured`),
             KEY `status_publish_at` (`status`, `publish_at`)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     ]])
     MySQL.query.await([[
         CREATE TABLE IF NOT EXISTS `phone_weazel_breaking` (
@@ -40,7 +40,7 @@ function store.ensureSchema()
             `pos`        INT          NOT NULL DEFAULT 0,
             `created_at` BIGINT       NOT NULL,
             KEY `pos` (`pos`)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     ]])
 
     migrations.apply('phone_weazel_articles')

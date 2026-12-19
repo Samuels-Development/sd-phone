@@ -29,7 +29,7 @@ function store.ensureSchema()
             KEY `citizenid` (`citizenid`),
             KEY `created_at` (`created_at`),
             KEY `status_publish_at` (`status`, `publish_at`)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     ]])
 
     migrations.apply('pages_posts')

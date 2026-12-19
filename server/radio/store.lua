@@ -10,7 +10,7 @@ function store.ensureSchema()
             `frequency` DECIMAL(5,1) NOT NULL DEFAULT 1.0,
             `volume`    INT          NOT NULL DEFAULT 50,
             PRIMARY KEY (`citizenid`)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     ]])
     MySQL.query.await([[
         CREATE TABLE IF NOT EXISTS `phone_radio_saved` (
@@ -20,7 +20,7 @@ function store.ensureSchema()
             `frequency`  DECIMAL(5,1) NOT NULL,
             `created_at` BIGINT       NOT NULL,
             KEY `citizenid` (`citizenid`)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     ]])
 end
 
