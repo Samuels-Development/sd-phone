@@ -269,7 +269,7 @@ export function Photos({ onClose }: { onClose: () => void }) {
                             className={`flex h-full min-h-0 flex-col ${tab === 'gallery' ? 'animate-swipe-in-left' : 'hidden'}`}
                         >
                             {isEmpty ? (
-                                <EmptyState />
+                                <EmptyState onImport={canImport ? () => setImportOpen(true) : undefined} />
                             ) : (
                                 <GalleryTab
                                     photos={photos}
@@ -486,7 +486,7 @@ export function Photos({ onClose }: { onClose: () => void }) {
     );
 }
 
-function EmptyState() {
+function EmptyState({ onImport }: { onImport?: () => void }) {
     return (
         <div className="flex h-full flex-col items-center justify-center px-10 pb-16 text-center">
             <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-hairline/8">
@@ -496,6 +496,15 @@ function EmptyState() {
             <div className="mt-1 text-[13px] leading-snug text-black/55 dark:text-white/55">
                 {t('photos.emptyStateBody','Photos you take with the Camera app will appear here.')}
             </div>
+            {onImport && (
+                <button
+                    type="button"
+                    onClick={onImport}
+                    className="mt-5 rounded-full bg-black/[0.07] px-4 py-1.5 text-[15px] font-medium text-black/80 dark:bg-white/15 dark:text-white/85"
+                >
+                    {t('photos.importTitle', 'Import Photo')}
+                </button>
+            )}
         </div>
     );
 }
