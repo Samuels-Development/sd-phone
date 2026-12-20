@@ -450,7 +450,7 @@ function actions.resetAccountPassword(source, payload)
 
     acctStore.setPassword(acc.id, acctStore.hashPassword(password))
     if acc.app == 'mail' then mailStore.setPasswordHash(acc.username, '') end
-    acctStore.syncVaultPassword(acc.app, acc.username, password)
+    acctStore.syncVaultPassword(acc.app, acc.username, password, acc.id)
 
     local aCid, aName = adminIdent(source)
     store.audit(aCid, aName, 'reset-password', nil, ('%s account %s'):format(acc.app, acc.username))

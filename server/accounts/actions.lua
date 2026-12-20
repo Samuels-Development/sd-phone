@@ -681,10 +681,10 @@ end
 ---the code on success, and syncing the vault copies. Mail's own credential column is cleared
 ---rather than rewritten: the engine account holds the password, and that column only ever held
 ---the old in-file digest, which is cheap to crack.
----@param _ number player server id
+---@param source number player server id
 ---@param payload { app: string, identity: string, code: string, password: string }|nil
 ---@return table envelope
-function actions.confirmReset(_, payload)
+function actions.confirmReset(source, payload)
     payload = payload or {}
     local app = payload.app
     if not ALL_APPS[app] then return fail('accounts.unknownApp', 'Unknown app') end
@@ -709,7 +709,7 @@ function actions.confirmReset(_, payload)
 
     store.setPassword(acc.id, store.hashPassword(password))
     if app == 'mail' then mailStore.setPasswordHash(acc.username, '') end
-    store.syncVaultPassword(app, acc.username, password)
+    store.syncVaultPassword(app, acc.username, password, acc.id, player.getIdentifier(source))
     resetCodes[key] = nil
     return ok()
 end
@@ -743,7 +743,7 @@ function actions.changePassword(source, payload)
     local password, pr = validPassword(payload.newPassword); if not password then return pr end
     store.setPassword(acc.id, store.hashPassword(password))
     if app == 'mail' then mailStore.setPasswordHash(acc.username, '') end
-    store.syncVaultPassword(app, acc.username, password)
+    store.syncVaultPassword(app, acc.username, password, acc.id, cid)
     return ok()
 end
 
