@@ -924,7 +924,7 @@ function actions.followList(source, payload)
         users[#users + 1] = {
             name        = row.display_name,
             handle      = row.handle,
-            verified    = tonumber(row.verified) == 1,
+            verified    = util.truthy(row.verified),
             verifiedType = row.verified_type,
             bio         = row.bio or '',
             avatar      = row.avatar,
