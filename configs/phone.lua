@@ -254,6 +254,9 @@ return {
         -- literally, so '+44 XXXX XXXXXX', 'XXX-XXXX' and '(XXX) XXX-XXXX' all
         -- work. A digit count with no entry is shown as bare digits.
         --
+        -- Digits in a format, like the 44 above or the 0 of '0X XX XX XX XX',
+        -- are only shown, never stored. Dialing a number as shown still works.
+        --
         -- The table is keyed by length precisely so a Length change is safe:
         -- add an entry for the new length and KEEP the old one, and numbers
         -- already in circulation still read properly next to the new ones.

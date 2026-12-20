@@ -87,7 +87,7 @@ export async function loadThread(id: string): Promise<Conversation | null> {
     return res?.conversation ?? null;
 }
 
-export interface SendResult { data: Message | null; error?: string }
+export interface SendResult { data: Message | null; conversation?: string; error?: string }
 
 export async function sendMessageApi(input: SendInput): Promise<SendResult> {
     if (!isFiveM) {
@@ -99,8 +99,11 @@ export async function sendMessageApi(input: SendInput): Promise<SendResult> {
             audioUrl: input.audioUrl, waveform: input.waveform,
         } };
     }
-    const res = await apiCall<Message>('sd-phone:messages:send', input);
-    if (res.success && res.data) return { data: res.data };
+    const res = await apiCall<Message & { conversation?: string }>('sd-phone:messages:send', input);
+    if (res.success && res.data) {
+        const { conversation, ...data } = res.data;
+        return conversation ? { data, conversation } : { data };
+    }
     return { data: null, error: res.message };
 }
 
@@ -213,6 +216,24 @@ export function replaceMessage(list: Conversation[], conversationId: string, tem
             ? { ...c, messages: c.messages.map(m => (m.id === tempId ? real : m)) }
             : c
     ));
+}
+
+/**
+ * Re-files a thread under the number the server stored it under, merging it into a thread already
+ * listed there. A number typed the way a format displays it (a trunk 0, a +44) is filed under the
+ * stored number, which is also where the other side's replies arrive.
+ */
+export function moveConversation(list: Conversation[], fromId: string, toId: string): Conversation[] {
+    const from = list.find(c => c.id === fromId);
+    if (!from || fromId === toId) return list;
+    const rest = list.filter(c => c.id !== fromId);
+    const into = rest.find(c => c.id === toId);
+    if (into) {
+        const merged = { ...into, messages: mergeMessages(into.messages, from.messages) };
+        return [merged, ...rest.filter(c => c !== into)];
+    }
+    const participants = from.participants.map(p => (digits(p.phone ?? '') === fromId ? { ...p, phone: toId } : p));
+    return [{ ...from, id: toId, participants }, ...rest];
 }
 
 export function toggleReactionLocal(reactions: Reaction[] | undefined, emoji: string): Reaction[] {

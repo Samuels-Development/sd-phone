@@ -128,7 +128,8 @@ function actions.leave(src, payload)
     local dialed = digits(payload.number)
     if dialed == '' then return fail('voicemail.numberNotService', 'Number not in service') end
 
-    local ownerCid = settings.getCitizenByNumber(dialed)
+    local ownerCid
+    dialed, ownerCid = settings.resolveNumber(dialed)
     if not ownerCid then return fail('voicemail.numberNotService', 'Number not in service') end
     if ownerCid == cid then return fail('voicemail.cannotLeaveYourself', 'You cannot leave yourself a voicemail') end
     if not offers.take(cid, dialed) then

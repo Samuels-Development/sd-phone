@@ -502,18 +502,45 @@ function store.getPhoneNumber(citizenid)
     return row and row.phone_number or nil
 end
 
----Finds the citizen who owns a given phone number, comparing raw digits on both sides; input
----with no digits returns nil. Read-only.
----@param number string|number phone number in any formatting
----@return string|nil citizenid owner, nil if unowned
-function store.getCitizenByNumber(number)
-    local digits = (tostring(number or ''):gsub('%D', ''))
-    if digits == '' then return nil end
+---The citizen holding exactly these digits, or nil. Read-only.
+---@param digits string bare digits
+---@return string|nil citizenid
+local function holderOf(digits)
     local row = MySQL.single.await(
         'SELECT citizenid FROM phone_settings WHERE phone_number = ? LIMIT 1',
         { digits }
     )
     return row and row.citizenid or nil
+end
+
+---Resolves a dialed number to the stored number it names and that number's owner. The digits as
+---dialed win when someone holds them. Otherwise a display format's own digits (the trunk 0 of
+---'0X XX XX XX XX', the 44 of '+44 XXXX XXXXXX') are taken back off and tried, because players
+---dial a number the way the phone shows it and those digits were never stored. The extra queries
+---only run on a miss that fits such a format. Read-only.
+---@param number string|number phone number in any formatting
+---@return string digits the stored number, or the dialed digits when nobody holds it
+---@return string|nil citizenid owner, nil if unowned
+function store.resolveNumber(number)
+    local digits = (tostring(number or ''):gsub('%D', ''))
+    if digits == '' then return digits, nil end
+    local cid = holderOf(digits)
+    if cid then return digits, cid end
+    for _, bare in ipairs(util.numbersWithoutFormatDigits(digits)) do
+        cid = holderOf(bare)
+        if cid then return bare, cid end
+    end
+    return digits, nil
+end
+
+---Finds the citizen who owns a given phone number, comparing raw digits on both sides and
+---accepting the number the way it is displayed (store.resolveNumber); input with no digits
+---returns nil. Read-only.
+---@param number string|number phone number in any formatting
+---@return string|nil citizenid owner, nil if unowned
+function store.getCitizenByNumber(number)
+    local _, cid = store.resolveNumber(number)
+    return cid
 end
 
 ---Returns true if any character already owns this number, compared digit-to-digit. Read-only.

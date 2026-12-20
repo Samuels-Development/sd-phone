@@ -205,6 +205,57 @@ function util.formatNumber(number)
     return applyPattern(pattern, d)
 end
 
+---@type { shape: string, length: integer }[] The formats that print a digit of their own, such as
+---the trunk 0 of '0X XX XX XX XX' or the 44 of '+44 XXXX XXXXXX'. `shape` keeps the pattern's
+---digits and X slots in order and drops everything else, so '0X XX' becomes '0XXX'; `length` is
+---the digit count the format is keyed by. Shortest first, so lookups try candidates in a fixed
+---order. Formats that print no digit are left out: dialing them as shown already gives the
+---stored digits.
+local FIXED_DIGIT_FORMATS = (function()
+    local out = {}
+    for length, pattern in pairs(FORMATS) do
+        local n = tonumber(length)
+        if n and type(pattern) == 'string' then
+            local shape = (pattern:gsub('[^%dX]', ''))
+            if shape:find('%d') then out[#out + 1] = { shape = shape, length = n } end
+        end
+    end
+    table.sort(out, function(a, b) return a.length < b.length end)
+    return out
+end)()
+
+---The stored numbers a dialed number could stand for once a display format's own digits are taken
+---back off. A player dials a number the way the phone shows it, so under '0X XX XX XX XX' they
+---dial 0712345678 for the stored 712345678. A candidate must fit a format digit for digit and
+---have the digit count that format is keyed by. Empty when nothing fits, which is every number
+---on a server whose formats print no digits.
+---@param number any dialed number in any formatting
+---@return string[] candidates bare digits, never the dialed digits themselves
+function util.numbersWithoutFormatDigits(number)
+    local d = util.digits(number)
+    local out, seen = {}, { [d] = true }
+    for _, f in ipairs(FIXED_DIGIT_FORMATS) do
+        if #d == #f.shape then
+            local kept = {}
+            for i = 1, #f.shape do
+                local slot = f.shape:sub(i, i)
+                if slot == 'X' then
+                    kept[#kept + 1] = d:sub(i, i)
+                elseif slot ~= d:sub(i, i) then
+                    kept = nil
+                    break
+                end
+            end
+            local bare = kept and table.concat(kept)
+            if bare and #bare == f.length and not seen[bare] then
+                seen[bare] = true
+                out[#out + 1] = bare
+            end
+        end
+    end
+    return out
+end
+
 ---A random phone number as bare digits, at the configured length. Without a prefix the leading
 ---digit avoids 0 and 1 so numbers still read like real ones (and so the digit count never shrinks
 ---through a tonumber round-trip somewhere downstream). With one, the prefix leads and is already

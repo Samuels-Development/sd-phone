@@ -16,7 +16,7 @@ import { unreadCount, type Contact, type Conversation, type Message } from '@/sh
 import {
     loadMessages, loadThread, getCachedMessages, cacheMessages, sendMessageApi, createGroupApi, addGroupMemberApi, updateGroupApi,
     removeGroupMemberApi, markReadApi,
-    upsertConversation, mergeListRefresh, appendMessage, replaceMessage, markConversationRead,
+    upsertConversation, mergeListRefresh, appendMessage, replaceMessage, moveConversation, markConversationRead,
     deleteConversationApi, contactFromNumber, reactMessageApi, toggleReactionLocal,
     applyReaction, applySeen, resolveConvParticipant, typingApi, type SendInput,
 } from '@/shared/chat/messagesApi';
@@ -187,7 +187,12 @@ export function Messages({ onClose }: { onClose: () => void }) {
 
         const res = await sendMessageApi({ conversation: conversationId, ...draft });
         if (res.data) {
-            setConversations(prev => replaceMessage(prev, conversationId, optimistic.id, { ...res.data!, replyTo: draft.replyTo }));
+            const filed = res.conversation;
+            setConversations(prev => {
+                const next = replaceMessage(prev, conversationId, optimistic.id, { ...res.data!, replyTo: draft.replyTo });
+                return filed ? moveConversation(next, conversationId, filed) : next;
+            });
+            if (filed) setOpenId(id => (id === conversationId ? filed : id));
         } else {
             setConversations(prev => prev.map(c => (
                 c.id === conversationId
@@ -197,7 +202,7 @@ export function Messages({ onClose }: { onClose: () => void }) {
             if (res.error) setSendError(res.error);
         }
         return !!res.data;
-    }, []);
+    }, [setOpenId]);
 
     const reactToMessage = useCallback((conversationId: string, messageId: string, emoji: string) => {
         setConversations(prev => prev.map(c => (

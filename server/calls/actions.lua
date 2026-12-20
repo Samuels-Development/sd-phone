@@ -676,7 +676,9 @@ function actions.dial(source, payload)
     local lineJob  = services.jobForCallNumber(dialed)
     if lineJob then return services.callCompany(source, { job = lineJob }) end
 
-    local targetCid = settings.getCitizenByNumber(dialed)
+    local targetCid
+    dialed, targetCid = settings.resolveNumber(dialed)
+    if digits(myNumber) == dialed then return fail('calls.canTCallYourself', 'You can\'t call yourself') end
     if not targetCid then
         -- Not a player number: a payphone booth rings physically instead.
         local pcfg = config.Payphone
@@ -866,6 +868,8 @@ function actions.addCall(source, payload)
 
     local myNumber = digits(settings.ensurePhoneNumber(cid) or '')
     if myNumber == '' then return fail('calls.noServiceInstallSimCard', 'No service. Install a SIM card to place calls.') end
+    local targetCid
+    dialed, targetCid = settings.resolveNumber(dialed)
     if myNumber == dialed then return fail('calls.canTAddYourself', 'You can\'t add yourself') end
 
     -- Anyone already on this call, dialed by their own number, is the commonest mis-add and
@@ -874,7 +878,6 @@ function actions.addCall(source, payload)
         if p.number ~= '' and p.number == dialed then return fail('calls.theyAlreadyCall', 'They are already on this call') end
     end
 
-    local targetCid = settings.getCitizenByNumber(dialed)
     if not targetCid then return fail('calls.numberNotService', 'Number not in service') end
 
     local targetSrc = player.getAnySourceByIdentifier(targetCid)
@@ -927,7 +930,8 @@ function actions.dialPayphone(source, payload)
     local callerName   = tostring(payload.callerName or 'Payphone'):sub(1, 32)
     if callerNumber ~= '' and callerNumber == dialed then return fail('calls.canTCallPayphone', "You can't call this payphone") end
 
-    local targetCid = settings.getCitizenByNumber(dialed)
+    local targetCid
+    dialed, targetCid = settings.resolveNumber(dialed)
     if not targetCid then return fail('calls.numberNotService', 'Number not in service') end
 
     local targetSrc = player.getAnySourceByIdentifier(targetCid)

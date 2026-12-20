@@ -163,7 +163,9 @@ function actions.saveCard(source, payload)
 end
 
 ---Creates a contact for the caller. The number must be in service, not the caller's own, and
----not already saved; inserts stop at config.Contacts.MaxContactsPerPlayer.
+---not already saved; inserts stop at config.Contacts.MaxContactsPerPlayer. A number typed the way
+---a format displays it is saved as the stored number (settings.resolveNumber), so the contact
+---still names that player on their incoming calls and texts.
 ---@param source number
 ---@param payload table
 ---@return table
@@ -178,9 +180,11 @@ function actions.add(source, payload)
     if newDigits == '' then
         return fail('contacts.enterPhoneNumber', 'Enter a phone number')
     end
-    if not settings.getCitizenByNumber(newDigits) then
+    local stored, holder = settings.resolveNumber(newDigits)
+    if not holder then
         return fail('contacts.numberIsnTService', 'That number isn\'t in service')
     end
+    if stored ~= newDigits then fields.phone, newDigits = stored, stored end
 
     local ownNumber = settings.getPhoneNumber(cid)
     if ownNumber and (tostring(ownNumber):gsub('%D', '')) == newDigits then
@@ -250,7 +254,10 @@ function actions.deliverShare(targetSrc, fields)
     end
 
     local newDigits = (tostring(fields.phone):gsub('%D', ''))
-    if newDigits == '' or not settings.getCitizenByNumber(newDigits) then return false end
+    if newDigits == '' then return false end
+    local stored, holder = settings.resolveNumber(newDigits)
+    if not holder then return false end
+    if stored ~= newDigits then fields.phone, newDigits = stored, stored end
     local ownNumber = settings.getPhoneNumber(tcid)
     if ownNumber and (tostring(ownNumber):gsub('%D', '')) == newDigits then
         return false, 'That is your own number.'
@@ -283,7 +290,8 @@ function actions.deliverShare(targetSrc, fields)
 end
 
 ---Edits an existing contact. The id must be a string and the row must belong to the caller;
----fields re-run the same validation as add.
+---fields re-run the same validation as add. A number typed the way a format displays it is
+---saved as the stored number, as on add.
 ---@param source number
 ---@param payload { id?: string }
 ---@return table
@@ -299,6 +307,12 @@ function actions.update(source, payload)
 
     local fields, refusal = validate(cid, payload, existing.avatar)
     if not fields then return refusal end
+
+    local typed = (tostring(fields.phone or ''):gsub('%D', ''))
+    if typed ~= '' then
+        local stored, holder = settings.resolveNumber(typed)
+        if holder and stored ~= typed then fields.phone = stored end
+    end
 
     if not store.updateContact(id, cid, fields) then
         return fail('contacts.failedUpdateContact', 'Failed to update contact')

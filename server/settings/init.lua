@@ -754,13 +754,12 @@ exports('getSourceByNumber', function(number)
     return player.getSourceByIdentifier(cid)
 end)
 
----Server export: returns true when a phone number is assigned to any character.
+---Server export: returns true when a phone number is assigned to any character, accepting it the
+---way the phone displays it, as a call does.
 ---@param number string phone number in any formatting
 ---@return boolean inService
 exports('isNumberInService', function(number)
-    local digits = (tostring(number or ''):gsub('%D', ''))
-    if digits == '' then return false end
-    return store.numberExists(digits)
+    return store.getCitizenByNumber(number) ~= nil
 end)
 
 ---Server export: returns true when a player currently has airplane mode on; an unresolvable
