@@ -116,12 +116,17 @@ export function Photos({ onClose }: { onClose: () => void }) {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
+    const refreshCounts = useCallback(() => {
+        void apiListPhotos(null, undefined, 1).then(page => { if (page.counts) setCounts(page.counts); });
+    }, []);
+
     useNuiEvent('sd-phone:photos:added', useCallback((photo: unknown) => {
         if (!photo || typeof photo !== 'object') return;
         const p = mapPhoto(photo as { id: string; url: string; createdAt: string | number });
         if (!p.id || !p.url) return;
         setPhotos(prev => (prev.some(x => x.id === p.id) ? prev : [p, ...prev]));
-    }, []));
+        refreshCounts();
+    }, [refreshCounts]));
 
     const refreshAlbums = useCallback(async () => {
         setAlbums(await apiListAlbums());
@@ -157,7 +162,9 @@ export function Photos({ onClose }: { onClose: () => void }) {
             const revert = (arr: Photo[]) => arr.map(p => (p.id === photo.id ? { ...p, favorite: photo.favorite } : p));
             setPhotos(revert);
             setCustomAlbumPhotos(revert);
+            return;
         }
+        refreshCounts();
     }
 
     async function favoritePhotos(ids: string[]) {
@@ -170,6 +177,7 @@ export function Photos({ onClose }: { onClose: () => void }) {
         setCustomAlbumPhotos(apply);
         for (const id of ids) await apiSetFavorite(id, next);
         void refreshAlbums();
+        refreshCounts();
     }
 
     async function deletePhotos(ids: string[]) {
@@ -180,6 +188,7 @@ export function Photos({ onClose }: { onClose: () => void }) {
         setPhotos(drop);
         setCustomAlbumPhotos(drop);
         void refreshAlbums();
+        refreshCounts();
     }
 
     async function addToAlbum(albumId: string, ids: string[]) {
