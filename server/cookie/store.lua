@@ -17,7 +17,7 @@ function store.ensureSchema()
             `updated_at`   BIGINT      NOT NULL,
             PRIMARY KEY (`citizenid`),
             KEY `earned` (`earned`)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     ]])
     local col = MySQL.scalar.await([[
         SELECT 1 FROM information_schema.columns

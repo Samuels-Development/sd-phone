@@ -27,7 +27,7 @@ function store.ensureSchema(publicRooms)
             `created_at` BIGINT       NOT NULL,
             PRIMARY KEY (`id`),
             UNIQUE KEY `code` (`code`)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     ]])
     MySQL.query.await([[
         CREATE TABLE IF NOT EXISTS `darkchat_members` (
@@ -36,7 +36,7 @@ function store.ensureSchema(publicRooms)
             `joined_at` BIGINT      NOT NULL,
             PRIMARY KEY (`room_id`, `citizenid`),
             KEY `citizenid` (`citizenid`)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     ]])
     util.ensureColumns('darkchat_members', {
         notifications = '`notifications` TINYINT(1) NOT NULL DEFAULT 0',
@@ -50,7 +50,7 @@ function store.ensureSchema(publicRooms)
             `body`       TEXT        NOT NULL,
             `created_at` BIGINT      NOT NULL,
             KEY `room_id` (`room_id`, `id`)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     ]])
     util.ensureColumns('darkchat_messages', {
         kind = "`kind` VARCHAR(16) NOT NULL DEFAULT 'text'",
@@ -64,14 +64,14 @@ function store.ensureSchema(publicRooms)
             `created_at` BIGINT      NOT NULL,
             PRIMARY KEY (`message_id`, `citizenid`, `emoji`),
             KEY `message_id` (`message_id`)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     ]])
     MySQL.query.await([[
         CREATE TABLE IF NOT EXISTS `darkchat_nicknames` (
             `citizenid` VARCHAR(60) NOT NULL,
             `nickname`  VARCHAR(40) NOT NULL,
             PRIMARY KEY (`citizenid`)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     ]])
     MySQL.query.await([[
         CREATE TABLE IF NOT EXISTS `darkchat_bans` (
@@ -79,7 +79,7 @@ function store.ensureSchema(publicRooms)
             `citizenid` VARCHAR(60) NOT NULL,
             `banned_at` BIGINT      NOT NULL,
             PRIMARY KEY (`room_id`, `citizenid`)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     ]])
     util.ensureColumns('darkchat_rooms', {
         code_changed_at = '`code_changed_at` BIGINT NULL',

@@ -10,7 +10,7 @@ function store.ensureSchema()
             `markers`    MEDIUMTEXT  NOT NULL,
             `updated_at` VARCHAR(40) NOT NULL,
             PRIMARY KEY (`citizenid`)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     ]])
 end
 

@@ -13,7 +13,7 @@ function store.ensureSchema()
             `created_at` VARCHAR(40) NOT NULL,
             PRIMARY KEY (`owner`, `friend`),
             INDEX idx_phone_friends_friend (`friend`, `share`, `pending`)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     ]])
 
     local pcol = MySQL.single.await([[

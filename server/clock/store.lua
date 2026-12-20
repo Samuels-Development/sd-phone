@@ -35,7 +35,7 @@ function store.ensureSchema()
             `snooze_secs` INT            NOT NULL DEFAULT 60,
             PRIMARY KEY (`citizenid`, `id`),
             KEY `bytime` (`citizenid`, `hour`, `minute`)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     ]])
 
     MySQL.query.await([[
@@ -45,7 +45,7 @@ function store.ensureSchema()
             `used_at`   BIGINT       NOT NULL,
             PRIMARY KEY (`citizenid`, `seconds`),
             KEY `recency` (`citizenid`, `used_at`)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     ]])
 
     for _, c in ipairs({
