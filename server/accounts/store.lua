@@ -346,6 +346,19 @@ function store.clearAccountSession(app, citizenid, accountId)
     ) or 0
 end
 
+---Ends every session on one account except keepCid's, so a new password locks out whoever else
+---knew the old one. A nil keepCid ends them all.
+---@param app string account app key
+---@param accountId number account row id
+---@param keepCid? string citizen whose session stays
+---@return integer cleared sessions removed
+function store.clearOtherSessions(app, accountId, keepCid)
+    return MySQL.update.await(
+        'DELETE FROM phone_app_sessions WHERE app = ? AND account_id = ? AND citizenid <> ?',
+        { app, accountId, keepCid or '' }
+    ) or 0
+end
+
 ---Signs a citizen out of every app at once (idempotent).
 ---@param citizenid string framework per-character id
 ---@return integer cleared sessions removed

@@ -423,6 +423,32 @@ function store.removeSession(email, citizenid)
     end)
 end
 
+---Signs everyone but keepCid out of a mailbox; a nil keepCid signs everyone out. The index rows go
+---even when the list never held them, because the password sync reads the index and a stale row
+---would still receive the new password. Runs under the mailbox lock.
+---@param email string
+---@param keepCid? string citizen who stays signed in
+---@return integer removed citizens taken off the list
+function store.keepOnlySession(email, keepCid)
+    return withMailbox(email, function()
+        local acc = store.getAccount(email); if not acc then return 0 end
+        local kept = {}
+        for i = 1, #acc.logged_in_citizens do
+            if acc.logged_in_citizens[i] == keepCid then kept[#kept + 1] = keepCid end
+        end
+        local removed = #acc.logged_in_citizens - #kept
+        if removed > 0 then
+            MySQL.update.await(
+                'UPDATE phone_mail_accounts SET logged_in_citizens = ? WHERE email = ?',
+                { encodeJson(kept), email }
+            )
+        end
+        MySQL.update.await(
+            'DELETE FROM phone_mail_sessions WHERE email = ? AND citizenid <> ?', { acc.email, keepCid or '' })
+        return removed
+    end)
+end
+
 ---Lists every account the given citizenid is currently logged into, as an indexed join over
 ---`phone_mail_sessions`. Read-only.
 ---

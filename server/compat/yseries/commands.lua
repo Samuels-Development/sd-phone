@@ -6,6 +6,8 @@ local imei = require 'server.compat.yseries.imei'
 local settings = require 'server.settings.store'
 ---@type table Account persistence layer (server.accounts.store): social password + verified writes.
 local accounts = require 'server.accounts.store'
+---@type table Mail persistence layer (server.mail.store): legacy digest + mailbox sign-ins.
+local mailStore = require 'server.mail.store'
 
 ---@type table<string, string> YSeries social app key -> sd-phone account app key. YSeries names its
 ---social apps after its own products, so a server owner's muscle memory uses those names.
@@ -90,7 +92,13 @@ admin('changePassword', 'Change a social account password', {
     if not account then return say(src, 'No such account.') end
 
     accounts.setPassword(account.id, accounts.hashPassword(password))
-    say(src, ('Password changed for %s on %s.'):format(username, app))
+    if app == 'mail' then
+        mailStore.setPasswordHash(account.username, '')
+        mailStore.keepOnlySession(account.username, nil)
+    else
+        accounts.clearOtherSessions(app, account.id, nil)
+    end
+    say(src, ('Password changed for %s on %s. Everyone signed in to it was signed out.'):format(username, app))
 end)
 
 admin('recoverSimCard', 'Move a phone number onto a phone by IMEI', {

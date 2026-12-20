@@ -431,9 +431,10 @@ function actions.setApp(source, payload)
     return ok({ installed = next })
 end
 
----Sets a new password on one app account (admin reset). The engine hash becomes authoritative;
----mail keeps its legacy hash in sync and any saved Passwords-app copies are updated, exactly
----like a player-initiated change.
+---Sets a new password on one app account (admin reset) and signs everyone out of it, since a reset
+---is often how a stolen account is taken back. The engine hash becomes authoritative and mail's
+---legacy hash is cleared. Saved Passwords-app copies keep the old password: the vault sync only
+---reaches signed-in characters, and none are left.
 ---@param source number admin player server id
 ---@param payload { accountId?: number, password?: string }|nil
 ---@return table envelope
@@ -449,8 +450,12 @@ function actions.resetAccountPassword(source, payload)
     if not acc then return fail('admin.accountNotFound', 'Account not found') end
 
     acctStore.setPassword(acc.id, acctStore.hashPassword(password))
-    if acc.app == 'mail' then mailStore.setPasswordHash(acc.username, '') end
-    acctStore.syncVaultPassword(acc.app, acc.username, password, acc.id)
+    if acc.app == 'mail' then
+        mailStore.setPasswordHash(acc.username, '')
+        mailStore.keepOnlySession(acc.username, nil)
+    else
+        acctStore.clearOtherSessions(acc.app, acc.id, nil)
+    end
 
     local aCid, aName = adminIdent(source)
     store.audit(aCid, aName, 'reset-password', nil, ('%s account %s'):format(acc.app, acc.username))
