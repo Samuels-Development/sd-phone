@@ -11,6 +11,15 @@ local SAMPLE_MS = 500
 ---@type table<string, integer>|nil Last pushed value, so an unchanged minute costs nothing.
 local last = nil
 
+---@type boolean Set by the UI while an alarm is armed on game time: the clock is then also pushed
+---with the phone put away, or such an alarm could only ever ring while the phone was open.
+local background = false
+
+RegisterNUICallback('sd-phone:gameClock:watch', function(data, cb)
+    background = type(data) == 'table' and data.on == true
+    cb({ success = true })
+end)
+
 ---@return table clock the current in-game date and time
 local function read()
     return {
@@ -45,7 +54,7 @@ end
 function M.start(isOpen)
     CreateThread(function()
         while true do
-            if isOpen() then
+            if isOpen() or background then
                 local now = read()
                 if not same(last, now) then
                     last = now

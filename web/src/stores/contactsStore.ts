@@ -21,11 +21,17 @@ interface ContactsState {
 }
 
 let inFlight: Promise<void> | null = null;
+// Bumped by resetContacts. A load started for the previous SIM or character used to be handed back
+// to the refresh that followed the switch, and committed the old contacts and number with
+// `loaded: true`, so nothing ever loaded the right ones.
+let generation = 0;
 
 function fetchAndCommit(): Promise<void> {
     if (!inFlight) {
-        inFlight = loadPhoneState()
+        const mine = generation;
+        const request: Promise<void> = loadPhoneState()
             .then(state => {
+                if (mine !== generation) return;
                 useContactsStore.setState({
                     contacts: state.contacts,
                     recents:  state.recents,
@@ -36,7 +42,8 @@ function fetchAndCommit(): Promise<void> {
                 });
             })
             .catch(() => {})
-            .finally(() => { inFlight = null; });
+            .finally(() => { if (inFlight === request) inFlight = null; });
+        inFlight = request;
     }
     return inFlight;
 }
@@ -70,6 +77,8 @@ export function useContacts(...keys: (keyof ContactsState)[]): unknown {
 }
 
 export function resetContacts(): void {
+    generation++;
+    inFlight = null;
     const wasLoaded = useContactsStore.getState().loaded;
     useContactsStore.setState({ contacts: [], recents: [], myNumber: '', myName: '', card: {}, loaded: false });
     if (wasLoaded) void useContactsStore.getState().refresh();
