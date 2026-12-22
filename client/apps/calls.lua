@@ -112,15 +112,38 @@ RegisterNUICallback('sd-phone:call:voiceCapabilities', function(_, cb)
     cb(voice.capabilities())
 end)
 
+---@type table<number, number> Channels whose end has been seen -> GetGameTimer() when, so a ring
+---for one of them that arrives late is never shown. Channels are never reused while the resource
+---runs; entries are pruned after a minute so the table stays small.
+local endedChannels = {}
+
+---@param channel any
+local function markEnded(channel)
+    if channel == nil then return end
+    local now = GetGameTimer()
+    for ch, at in pairs(endedChannels) do
+        if now - at > 60000 then endedChannels[ch] = nil end
+    end
+    endedChannels[channel] = now
+end
+
 ---An inbound ring. The page is told either way; what differs is whether the phone is thrown onto
 ---the screen with it. Left closed, the shell peeks with a banner naming the caller and the ring
 ---plays from the page, which is alive whether or not the UI is showing - so the only thing lost by
 ---not opening is the takeover itself.
+---
+---Opening the phone waits before the ring is pushed, and net events are handled concurrently: an
+---end for this very call (the caller hanging up at once) can be processed inside that wait and
+---reach the page FIRST. The page would then be left ringing for a call that is already over, with
+---nothing left to decline, so a ring whose end has already been seen is dropped.
 ---@param data table { channel: number, name?: string, number: string, video?: boolean }
 RegisterNetEvent('sd-phone:client:call:incoming', function(data)
+    local channel = type(data) == 'table' and data.channel or nil
+    if channel ~= nil and endedChannels[channel] then return end
     if config.Phone.OpenOnIncomingCall then
         exports['sd-phone']:open({ silent = true })
         Wait(200)
+        if channel ~= nil and endedChannels[channel] then return end
     end
     pushCall('sd-phone:call:incoming', data)
 end)
@@ -138,6 +161,7 @@ RegisterNetEvent('sd-phone:client:call:connected', function(data)
 end)
 
 RegisterNetEvent('sd-phone:client:call:ended', function(data)
+    markEnded(type(data) == 'table' and data.channel or nil)
     -- Push first: the mic reset reaches into the voice script, and anything it raises must not
     -- take the end of the call down with it.
     pushCall('sd-phone:call:ended', data)
