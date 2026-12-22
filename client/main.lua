@@ -581,19 +581,39 @@ local function seizesOpenPhone()
     return false
 end
 
+---True while an open or a reveal is waiting on the server, so repeated presses cannot stack opens.
+local opening, revealing = false, false
+---Bumped by every close and logout: an open still waiting on the server when it changes stands down.
+local openGen = 0
+
+---Drops any open still waiting on the server, so it does not pop the phone back up afterwards.
+local function cancelPendingOpen()
+    openGen = openGen + 1
+end
+
 ---Reveals the phone NUI onto the lockscreen, loads installed apps, focuses the NUI, and pushes a
 ---weather snapshot plus the session-start timestamp. Refuses while dead, downed, restrained,
 ---swimming, or disabled. Does NOT check item ownership: only OpenPhone and the server's own
 ---item-use event may call it.
 local function RevealPhone()
-    if phoneState.open then return end
+    if phoneState.open or revealing then return end
 
     if phoneDisabled then
         notify.show({ description = locale.t('phone.blocked_dead', 'You can\'t use your phone right now.'), type = 'error' })
         return
     end
 
-    local visibleAppList, visibleDock = visibleApps()
+    -- visibleApps is a server round trip: a second press landing inside it used to run a second
+    -- reveal on top of the first, and a close or logout inside it was undone when it came back.
+    revealing = true
+    local gen = openGen
+    local fetched, visibleAppList, visibleDock = pcall(visibleApps)
+    revealing = false
+    if not fetched then
+        print(('[sd-phone] visible apps lookup failed: %s'):format(tostring(visibleAppList)))
+        return
+    end
+    if phoneState.open or gen ~= openGen or phoneDisabled then return end
     -- Same question for the other catalog: the built-in apps were just filtered server-side, so the
     -- third-party ones re-ask about their own gates on the same open.
     customApps.refreshGates()
@@ -713,6 +733,7 @@ end
 ---Closes the phone NUI, announces the close, releases NUI focus, and drops the pose unless the
 ---flashlight keeps it. Idempotent.
 function ClosePhone()
+    cancelPendingOpen()
     if not phoneState.open then return end
 
     phoneState.open = false
@@ -743,8 +764,19 @@ end
 ---@return boolean opened whether the phone is on screen afterwards
 local function OpenPhone(silent)
     if phoneState.open then return true end
+    if opening then return false end
 
-    local res, fold, look = lib.callback.await('sd-phone:server:phone:resolveOpen', false, currentFrameColor, currentFold, currentLook)
+    opening = true
+    local gen = openGen
+    local called, res, fold, look = pcall(lib.callback.await, 'sd-phone:server:phone:resolveOpen', false, currentFrameColor, currentFold, currentLook)
+    opening = false
+    if not called then
+        print(('[sd-phone] phone open lookup failed: %s'):format(tostring(res)))
+        return false
+    end
+    -- Closed, logged out or already opened elsewhere while the server answered.
+    if phoneState.open then return true end
+    if gen ~= openGen then return false end
     if not res then
         if not silent then
             notify.show({ description = locale.t('phone.noPhone', 'You don\'t have a phone.'), type = 'error' })
@@ -1094,11 +1126,24 @@ end
 -- already-open phone is taken away here. Without it the block is sidestepped by opening the phone
 -- first and being cuffed after.
 CreateThread(function()
+    local wasIncapacitated = false
     while true do
         Wait(500)
         if (phoneState.open or companion.companionOpen) and seizesOpenPhone() then
             if companion.companionOpen then TriggerEvent('sd-phone:client:companion:close') end
             if phoneState.open then ClosePhone() end
+        end
+        -- The phone closing is not all of it: a lit torch or a live call kept the phone in hand
+        -- through cuffs or a fall. Going down puts the torch out and drops the prop once; the pose
+        -- comes back by itself when the state clears (a call still live picks the phone back up).
+        local incapacitated = pose.incapacitated()
+        if incapacitated ~= wasIncapacitated then
+            wasIncapacitated = incapacitated
+            if incapacitated and flashlightOn then
+                flashlightOn = false
+                TriggerEvent('sd-phone:client:flashlight', false)
+            end
+            updatePose()
         end
     end
 end)
@@ -1435,10 +1480,49 @@ end
 -- framework missing here leaves the phone on its pre-character state forever - no number, no
 -- setup screen, nothing working. ox_core EMITS its event client-side rather than sending it, so
 -- it takes AddEventHandler; RegisterNetEvent registers cleanly there and then never fires.
-RegisterNetEvent('QBCore:Client:OnPlayerLoaded', pushCharacterLoaded)
-RegisterNetEvent('esx:playerLoaded', pushCharacterLoaded)
-RegisterNetEvent('ND:characterLoaded', pushCharacterLoaded)
-AddEventHandler('ox:playerLoaded', pushCharacterLoaded)
+---@type boolean True between a framework's character-loaded and character-unloaded signals.
+local characterIn = false
+
+---Puts everything the previous character had going away before the next one takes over: the
+---phone closes (which also releases the CCTV and bodycam views and hands NUI focus back), the
+---torch goes off and the pose drops, and every module listening to
+---sd-phone:client:characterUnloaded resets its own session (the radio leaves its channel). The
+---page is told too, so it stops music and whatever else is still playing.
+---
+---A multichar logout fires no playerDropped, so without this the next character inherited an open
+---phone stuck on the cursor, a lit torch held in hand, and the previous character's radio channel
+---- a police frequency kept after switching to a civilian. Idempotent, and deliberately not gated
+---on characterIn: after a resource restart the load signal never came, yet the logout still must
+---clean up.
+local function unloadCharacter()
+    characterIn = false
+    cancelPendingOpen()
+    local wasLit = flashlightOn
+    flashlightOn = false
+    if phoneState.open then ClosePhone() else updatePose() end
+    if wasLit then TriggerEvent('sd-phone:client:flashlight', false) end
+    TriggerEvent('sd-phone:client:characterUnloaded')
+    SendNUIMessage({ action = 'sd-phone:client:characterUnloaded' })
+end
+
+---A framework character load. Some multichar resources load the next character without ever
+---signalling an unload, so a load that finds a character already in unloads it first.
+local function onCharacterLoaded()
+    if characterIn then unloadCharacter() end
+    characterIn = true
+    pushCharacterLoaded()
+end
+
+RegisterNetEvent('QBCore:Client:OnPlayerLoaded', onCharacterLoaded)
+RegisterNetEvent('esx:playerLoaded', onCharacterLoaded)
+RegisterNetEvent('ND:characterLoaded', onCharacterLoaded)
+AddEventHandler('ox:playerLoaded', onCharacterLoaded)
+
+-- The matching logouts. Same split as above: ox_core emits its event locally.
+RegisterNetEvent('QBCore:Client:OnPlayerUnload', unloadCharacter)
+RegisterNetEvent('esx:onPlayerLogout', unloadCharacter)
+RegisterNetEvent('ND:characterUnloaded', unloadCharacter)
+AddEventHandler('ox:playerLogout', unloadCharacter)
 
 ---Server-side settings appeared after the UI had already hydrated, so pull them again. The
 ---lb-phone import writes phone_settings partway through boot, long after the resource-start

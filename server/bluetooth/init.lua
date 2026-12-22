@@ -28,19 +28,34 @@ if ENABLED then
     end)
 end
 
+---@type table<number, string|false> The character each server id's cache and connections belong to.
+local owners = {}
+
 ---A player's cached state, read from the database the first time and kept until they leave or change
 ---something. Returns nil when they have no loaded character to read for.
 ---@param src number player server id
 ---@return { enabled: boolean, paired: table<string, string> }|nil state
 local function stateOf(src)
-    local cached = watch[src]
-    if cached then return cached end
-
     local player = require 'bridge.server.player'
     local cid = player.getIdentifier(src)
+
+    -- The cache is keyed by server id, which a multichar switch keeps: checked against the live
+    -- character so the next one neither inherits the previous one's pairings nor stays connected
+    -- to devices that character paired. A logout drops them too ('dropped', as on a disconnect).
+    if owners[src] ~= cid then
+        if owners[src] ~= nil then registry.disconnectAll(src, 'dropped') end
+        owners[src] = cid
+        watch[src] = nil
+    end
+    local cached = watch[src]
+    if cached then return cached end
     if not cid then return nil end
 
     local state = store.get(cid)
+    if type(state) ~= 'table' then return nil end
+    -- The read yields: a switch landing inside it must not file this character's pairings under
+    -- the next one.
+    if player.getIdentifier(src) ~= cid then return nil end
     watch[src] = state
     return state
 end
@@ -156,6 +171,7 @@ AddEventHandler('playerDropped', function()
     local src = source
     registry.disconnectAll(src, 'dropped')
     watch[src] = nil
+    owners[src] = nil
 end)
 
 ---Another resource stopping takes its devices with it, so nothing points at a script that is gone.

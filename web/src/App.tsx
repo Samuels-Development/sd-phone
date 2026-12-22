@@ -80,10 +80,12 @@ import { useNoServiceArea, useServiceBars, useServiceStore } from '@/stores/serv
 import { useWifiConnected, useWifiStore } from '@/stores/wifiStore';
 import { useBluetoothStore } from '@/stores/bluetoothStore';
 import { resetContacts, syncSimNumber } from '@/stores/contactsStore';
-import { playOnce } from '@/apps/settings/tonePlayer';
-import { resolveTone, toneUrl } from '@/apps/settings/tones';
+import { resetMessagesCache } from '@/shared/chat/messagesApi';
+import { resetPhotosCache } from '@/core/photosApi';
+import { playOnce, startRingtone } from '@/apps/settings/tonePlayer';
+import { resolveTone } from '@/apps/settings/tones';
 import { AlarmRinging, AlarmPeekBanner } from '@/apps/clock/AlarmRinging';
-import { alarmsSnapshot, disableAlarm, hydrateAlarms, onTestAlarm } from '@/stores/alarmStore';
+import { alarmsSnapshot, disableAlarm, hydrateAlarms, onAlarmsReset, onTestAlarm, resetAlarms, useAlarms } from '@/stores/alarmStore';
 import { tmFinish, useTimer } from '@/stores/timerStore';
 import { isRepeating } from '@/apps/clock/data';
 import type { AlarmDef } from '@/apps/clock/data';
@@ -197,9 +199,25 @@ const RETAIN_IDLE_MS = 3 * 60_000;
 
 const ALARM_TEST_ID = '__alarm_test__';
 
+// How long an alarm rings before it stops by itself (iOS-style), when nobody acts on it.
+const ALARM_RING_MAX_MS = 2 * 60_000;
+
 const NON_TEXT_INPUT_TYPES = new Set([
     'range', 'checkbox', 'radio', 'button', 'submit', 'reset', 'file', 'color', 'image',
 ]);
+
+/**
+ * Everything the page keeps between app visits that belongs to whoever owns the phone: the
+ * Messages list and Photos first page shown while a fresh load runs, and every app's session
+ * state (drafts, the open conversation, scroll spots). Left in place, a SIM or character switch
+ * showed the previous owner's chats and gallery until the new load landed, or for good when it
+ * failed.
+ */
+function resetProfileCaches(): void {
+    resetMessagesCache();
+    resetPhotosCache();
+    clearSessionState('');
+}
 
 function isTextEntry(el: EventTarget | null): boolean {
     const t = el as HTMLElement | null;
@@ -374,6 +392,8 @@ function AppContent() {
         useNotifPrefsStore.getState().reset();
         void useNotifPrefsStore.getState().hydrate();
         resetContacts();
+        resetAlarms();
+        resetProfileCaches();
         setNotifs([]);
         setLockNotifs([]);
         setPeekNotif(null);
@@ -419,8 +439,15 @@ function AppContent() {
         useThemeStore.getState().applyWallpaperProfile(key);
     }, [resetProfileUi]);
 
+    useNuiEvent('sd-phone:client:characterUnloaded', useCallback(() => {
+        resetAlarms();
+        resetContacts();
+        resetProfileCaches();
+    }, []));
+
     useNuiEvent('sd-phone:client:characterLoaded', useCallback(() => {
         appProfileReadyRef.current = false;
+        resetAlarms();
         useThemeStore.getState().hydrate();
         useLocaleStore.getState().hydrate();
         void useNotifPrefsStore.getState().hydrate();
@@ -1155,12 +1182,34 @@ function AppContent() {
     useEffect(() => {
         if (!ringingAlarm || ringingAlarm.sound === false) return;
         const tones = useThemeStore.getState();
-        const audio = new Audio(toneUrl('ringtone', tones.ringtone));
-        audio.loop = true;
-        audio.volume = Math.max(0, Math.min(1, tones.ringtoneVol / 100));
-        void audio.play().catch(() => {});
-        return () => { audio.pause(); };
+        // resolveTone, like the call ringtone, so a custom or YouTube tone plays instead of
+        // silently falling back to the default.
+        return startRingtone(
+            resolveTone('ringtone', tones.ringtone, tones.customRingtones).url,
+            Math.max(0, Math.min(1, tones.ringtoneVol / 100)),
+        );
     }, [ringingAlarm]);
+
+    // An alarm stops on its own after a while, as a real phone's does. Its Stop/Snooze buttons live
+    // in the open phone only, and a player who cannot open it (dead, downed, cuffed, no phone item)
+    // used to have it loop for as long as that lasted.
+    useEffect(() => {
+        if (!ringingAlarm) return;
+        const id = window.setTimeout(() => {
+            if (ringingAlarmRef.current === ringingAlarm) dismissAlarm(false);
+        }, ALARM_RING_MAX_MS);
+        return () => window.clearTimeout(id);
+    }, [ringingAlarm, dismissAlarm]);
+
+    // A character or SIM switch: whatever was ringing or snoozed belonged to the previous owner.
+    useEffect(() => onAlarmsReset(() => {
+        if (snoozeTimerRef.current) { window.clearTimeout(snoozeTimerRef.current); snoozeTimerRef.current = null; }
+        lastFiredRef.current = {};
+        if (ringingAlarmRef.current) {
+            setRingingAlarm(null);
+            setPeek(null);
+        }
+    }), []);
 
     useEffect(() => {
         if (ringingAlarm && !phoneOpen) {
@@ -1171,19 +1220,39 @@ function AppContent() {
 
     const COOLDOWN_MS = 60_000;
     const lastFiredRef = useRef<Record<string, number>>({});
+    // Alarms follow the clock the phone shows: with "game time" on they are set against the game
+    // clock, so ringing them at the PC's time had them go off at a moment the screen never showed.
+    const gameTime = useThemeStore(s => s.gameTime);
+    const { alarms: armedList } = useAlarms();
+    const armed = armedList.some(a => a.enabled);
     useEffect(() => {
-        const tick = () => {
+        const check = (h: number, m: number) => {
             if (ringingAlarmRef.current) return;
-            const now = new Date();
-            const h = now.getHours(), m = now.getMinutes();
-            const ms = now.getTime();
+            const ms = Date.now();
             const due = alarmsSnapshot().find(a =>
                 a.enabled && a.hour === h && a.minute === m && ms - (lastFiredRef.current[a.id] ?? 0) > COOLDOWN_MS);
             if (due) { lastFiredRef.current[due.id] = ms; fireAlarm(due); }
         };
+        if (gameTime) {
+            // A game minute lasts about two real seconds, so a poll would skip most of them: each
+            // pushed minute is checked as it arrives instead.
+            const now = useGameClockStore.getState().clock;
+            if (now) check(now.hour, now.minute);
+            return useGameClockStore.subscribe((s, prev) => {
+                const c = s.clock;
+                if (c && (c.hour !== prev.clock?.hour || c.minute !== prev.clock?.minute)) check(c.hour, c.minute);
+            });
+        }
+        const tick = () => { const now = new Date(); check(now.getHours(), now.getMinutes()); };
         const id = window.setInterval(tick, 5000);
         return () => window.clearInterval(id);
-    }, [fireAlarm]);
+    }, [fireAlarm, gameTime]);
+    // The client only samples the game clock while the phone is up; an armed game-time alarm asks
+    // it to keep doing so with the phone away.
+    useEffect(() => {
+        if (!isFiveM) return;
+        void fetchNui('sd-phone:gameClock:watch', { on: gameTime && armed }).catch(() => {});
+    }, [gameTime, armed]);
 
     useEffect(() => onTestAlarm(() => {
         fireAlarm({ id: ALARM_TEST_ID, hour: 0, minute: 0, label: 'Test Alarm', days: '', enabled: true });

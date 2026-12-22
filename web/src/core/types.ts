@@ -324,6 +324,7 @@ export type NuiMessage =
     | { action: 'sd-phone:close' }
     | { action: 'sd-phone:profileReset' }
     | { action: 'sd-phone:client:characterLoaded' }
+    | { action: 'sd-phone:client:characterUnloaded' }
     | { action: 'sd-phone:launchApp'; data: { id: string; link?: Record<string, unknown> } }
     | { action: 'sd-phone:escape' }
     | { action: 'sd-phone:battery'; data: number }
