@@ -124,6 +124,21 @@ local dnfDeadline
 ---@type integer Bumped on every setup, so a countdown thread that has been superseded stands down
 ---instead of stomping the live race's handles.
 local epoch = 0
+---@type integer|nil Epoch of the countdown thread that last froze `countdownFrozen`.
+local countdownOwner
+
+---Thaws what the countdown thread `mine` froze, unless a newer countdown has since frozen the very
+---same entity and is still counting on it. A superseded or cancelled countdown used to return with
+---the car still frozen, and nothing else ever thawed it.
+---@param mine integer the thread's epoch
+---@param held integer the entity that thread froze
+local function releaseCountdown(mine, held)
+    if countdownOwner ~= mine and countdownFrozen == held then return end
+    if DoesEntityExist(held) then FreezeEntityPosition(held, false) end
+    if countdownOwner == mine then
+        countdownFrozen, countdownOwner = nil, nil
+    end
+end
 
 ---@type table The driver's HUD settings, defaulted to the same values the app ships with.
 local hud = {
@@ -561,7 +576,17 @@ end
 ---@param finished boolean whether the player took the final gate
 function race.stop(finished)
     local state = active
-    if not state then return end
+    if not state then
+        -- No race is live yet, but one may be counting down: cancel it so its thread stands down
+        -- and the grid freeze is lifted rather than left on the car.
+        if countdownFrozen and countdownOwner then
+            local owner, held = countdownOwner, countdownFrozen
+            epoch = epoch + 1
+            releaseCountdown(owner, held)
+            SendNUIMessage({ action = 'sd-phone:racing:hud:hide' })
+        end
+        return
+    end
 
     active      = nil
     dnfDeadline = nil
@@ -726,7 +751,7 @@ function race.begin(data)
         local vehicle = GetVehiclePedIsIn(ped, false)
         local held    = vehicle ~= 0 and vehicle or ped
 
-        countdownFrozen = held
+        countdownFrozen, countdownOwner = held, mine
         FreezeEntityPosition(held, true)
 
         -- The HUD layer draws nothing until it has been shown, and the countdown lives inside it, so
@@ -751,11 +776,13 @@ function race.begin(data)
         local pb = lib.callback.await('sd-phone:server:racing:personalBest', false, { trackId = data.trackId })
         local best = type(pb) == 'table' and pb.success and pb.data or nil
 
-        if epoch ~= mine then return end
+        if epoch ~= mine then
+            releaseCountdown(mine, held)
+            return
+        end
 
         if #targets == 0 then
-            FreezeEntityPosition(held, false)
-            countdownFrozen = nil
+            releaseCountdown(mine, held)
             SendNUIMessage({ action = 'sd-phone:racing:hud:hide' })
             lib.notify({
                 title       = locale.t('apps.racing', 'Racing'),
@@ -775,6 +802,7 @@ function race.begin(data)
         -- takes its own handles back off the map rather than leaving them behind.
         if epoch ~= mine then
             discard(ownBlips, ownProps)
+            releaseCountdown(mine, held)
             return
         end
 
@@ -785,8 +813,7 @@ function race.begin(data)
             local started = lib.callback.await('sd-phone:server:racing:trialStart', false, { trackId = data.trackId })
             if type(started) ~= 'table' or not started.success then
                 discard(ownBlips, ownProps)
-                FreezeEntityPosition(held, false)
-                countdownFrozen = nil
+                releaseCountdown(mine, held)
                 SendNUIMessage({ action = 'sd-phone:racing:hud:hide' })
                 lib.notify({
                     title = locale.t('apps.racing', 'Racing'),
@@ -798,8 +825,7 @@ function race.begin(data)
             end
         end
 
-        FreezeEntityPosition(held, false)
-        countdownFrozen = nil
+        releaseCountdown(mine, held)
         blips, props    = ownBlips, ownProps
 
         -- The HUD's clock starts HERE, at the green light, off the same instant `active.startedAt`

@@ -49,21 +49,24 @@ function voice.capabilities()
     }
 end
 
----Mutes or unmutes the local mic for call AND proximity.
+---@type integer pma-voice's own voice target (its shared.lua `voiceTarget`): the one it routes
+---proximity, call and radio through, and the one it expects to be selected.
+local PMA_VOICE_TARGET <const> = 1
+
+---Mutes or unmutes the local mic on the call, the way a phone's Mute button does.
 ---
----Switching the voice target to 0 (the default, which carries no call channels) keeps audio off
----the call channel; zeroing the input distance silences proximity too.
+---Switching the voice target to 0 (plain talking in the player's own channel) keeps the voice off
+---the call parties' channels, while players standing nearby, who LISTEN to that channel, still
+---hear the player as before. Unmuting selects pma-voice's own target again.
+---
+---The input distance is deliberately left alone. It used to be forced to 0 on mute and to 9999 on
+---unmute, but pma-voice never sets it and its README warns that overriding it breaks the voice
+---system: every unmute left the player on a 9999 m value pma-voice never chose.
 ---@param on boolean true to mute
 ---@return boolean handled false when the backend has no way to mute
 function voice.setMuted(on)
     if PROVIDER ~= 'pma-voice' then return false end
-    if on then
-        MumbleSetVoiceTarget(0)
-        MumbleSetAudioInputDistance(0.0)
-    else
-        MumbleSetVoiceTarget(1)
-        MumbleSetAudioInputDistance(9999.0)
-    end
+    MumbleSetVoiceTarget(on and 0 or PMA_VOICE_TARGET)
     return true
 end
 
