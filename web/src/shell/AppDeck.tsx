@@ -13,6 +13,7 @@ import { SPLIT_EXIT_MS, useSplitClosing, useSplitId, useSplitSide, useSplitStore
 import type { AppDef } from '@/core/types';
 import { ArrowLeftRight } from 'lucide-react';
 import { t } from '@/i18n';
+import { AppErrorBoundary } from './ErrorBoundary';
 
 
 const CustomAppFrame = lazy(() => import('./CustomAppFrame').then(m => ({ default: m.CustomAppFrame })));
@@ -116,7 +117,9 @@ const AppHost = memo(function AppHost({ id, ctx, active, openKey, origin, expand
         >
             <DeckActiveProvider value={active}>
                 <QuietEntryContext.Provider value={changedAt}>
-                    <Suspense key={locale} fallback={<div className="absolute inset-0 bg-base" />}>{node}</Suspense>
+                    <AppErrorBoundary resetKey={openKey} onClose={ctx.onClose}>
+                        <Suspense key={locale} fallback={<div className="absolute inset-0 bg-base" />}>{node}</Suspense>
+                    </AppErrorBoundary>
                 </QuietEntryContext.Provider>
             </DeckActiveProvider>
         </div>

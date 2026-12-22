@@ -21,6 +21,10 @@ import { useDeeplinkTarget } from '@/shell/deeplink';
 import { ensureCustomTone, MAX_CUSTOM_TONES, useThemeStore } from '@/stores/themeStore';
 import type { ToneKind } from '@/apps/settings/tones';
 
+// A memo stops itself here. Uncapped, a recording left running grew past what the server accepts
+// (configs/voicememos.lua MaxAudioBytes, 12 MB) and was then lost whole at upload.
+const VOICE_MEMO_MAX_SECONDS = 300;
+
 function recorderMessage(code: RecorderError): string {
     if (code === 'unavailable') return t('voicememos.micUnavailable', 'Microphone unavailable on this server.');
     if (code === 'blocked')     return t('voicememos.micBlocked', 'Microphone access was blocked.');
@@ -39,6 +43,7 @@ export function VoiceMemos({ onClose: _onClose }: { onClose: () => void }) {
     const [query,    setQuery]    = useSessionState('voicememos:query', '');
 
     const { recording, seconds: recSecs, error: recError, start: startRec, stop: stopRec } = useAudioRecorder({
+        maxSeconds: VOICE_MEMO_MAX_SECONDS,
         onComplete: useCallback((rec: AudioRecording) => {
             const memo = uploadMemo(rec.dataUrl, t('voicememos.newRecording', 'New Recording'), rec.duration, rec.blob);
             if (memo) setMemos(prev => [memo, ...prev]);

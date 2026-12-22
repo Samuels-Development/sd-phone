@@ -23,6 +23,12 @@ import { installPropScreenCapture } from '@/core/propScreenCapture';
 import './index.css';
 
 initTileCheck();
+// Many fire-and-forget NUI calls (`void fetchNui(...)`) carry no catch of their own. A failed one is
+// logged once, quietly, instead of surfacing as an uncaught error in the CEF console.
+window.addEventListener('unhandledrejection', e => {
+    console.warn('[sd-phone] unhandled rejection:', e.reason);
+    e.preventDefault();
+});
 installScrollGuard();
 installPropScreenCapture();
 
