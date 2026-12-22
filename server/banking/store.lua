@@ -205,6 +205,17 @@ function store.claimOrder(id, nextRun, expected)
         { nextRun, id, expected }) or 0) > 0
 end
 
+---Hands a claimed order back untouched, so it is due again on the next pass: the claim pushed its
+---next run forward, and this puts it back only if nothing else has moved it since.
+---@param id integer order id
+---@param claimedNext integer the next_run the claim wrote
+---@param due integer the next_run to restore
+function store.releaseOrder(id, claimedNext, due)
+    MySQL.update.await(
+        'UPDATE `phone_bank_standing_orders` SET next_run = ? WHERE id = ? AND next_run = ?',
+        { due, id, claimedNext })
+end
+
 ---Records the outcome of one attempted run.
 ---@param id integer order id
 ---@param status string 'ok' | 'insufficient' | 'failed'

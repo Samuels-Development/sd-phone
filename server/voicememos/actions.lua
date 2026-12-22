@@ -69,7 +69,7 @@ end
 ---@param name any client-supplied display name
 ---@param duration any client-supplied recording length in seconds
 ---@return table|nil memo the stored memo shape, nil when refused
-function actions.saveUploaded(src, url, name, duration)
+local function saveUploaded(src, url, name, duration)
     local cid = cidOf(src)
     if not cid then return nil end
     if store.countFor(cid) >= VM.MaxPerPlayer then return nil end
@@ -85,6 +85,13 @@ function actions.saveUploaded(src, url, name, duration)
     local ts = os.time()
     local id = store.insert(cid, name, url, duration, ts)
     return toMemo({ id = id, name = name, url = url, duration = duration, created_at = ts })
+end
+
+---Serialized per character with deliverShare, so concurrent saves cannot overshoot MaxPerPlayer.
+function actions.saveUploaded(src, url, name, duration)
+    local cid = cidOf(src)
+    if not cid then return nil end
+    return util.withLock('voicememos:' .. cid, saveUploaded, src, url, name, duration)
 end
 
 ---Renames one of the caller's memos after a server-side ownership check. The new name is
@@ -136,7 +143,7 @@ end
 ---@param targetSrc number recipient server id
 ---@param payload { name: string, url: string, duration: number } stored share payload
 ---@return boolean delivered
-function actions.deliverShare(targetSrc, payload)
+local function deliverShare(targetSrc, payload)
     local tcid = player.getIdentifier(targetSrc)
     if not tcid then return false end
     if store.countFor(tcid) >= VM.MaxPerPlayer then return false end
@@ -146,6 +153,13 @@ function actions.deliverShare(targetSrc, payload)
     TriggerClientEvent('sd-phone:client:voice:added', targetSrc,
         toMemo({ id = newId, name = payload.name, url = payload.url, duration = payload.duration, created_at = ts }))
     return true
+end
+
+---Serialized per character with saveUploaded, so concurrent saves cannot overshoot MaxPerPlayer.
+function actions.deliverShare(targetSrc, payload)
+    local tcid = player.getIdentifier(targetSrc)
+    if not tcid then return false end
+    return util.withLock('voicememos:' .. tcid, deliverShare, targetSrc, payload)
 end
 
 ---Deletes one of the caller's memos after a server-side ownership check.
