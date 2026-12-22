@@ -34,3 +34,12 @@ lib.callback.register('sd-phone:server:maps:sharePin', function(src, payload)
     payload = type(payload) == 'table' and payload or {}
     return actions.requestShare(src, payload.target, payload)
 end)
+
+---/mapcal - map calibration helper: teleports the admin through the calibration spots and arms the
+---Maps capture banner. Registered HERE, restricted, because the restricted flag is only enforced
+---on a server command: as a client command any player could type it and teleport anywhere (out
+---of cuffs, a cell or a scene). Needs the command.mapcal ace.
+RegisterCommand('mapcal', function(src)
+    if src == 0 then return end
+    TriggerClientEvent('sd-phone:client:maps:calibrateNext', src)
+end, true)
