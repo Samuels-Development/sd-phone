@@ -204,7 +204,7 @@ end
 ---@param src integer player server id
 ---@param payload table { id: string|number, label: string, amount: number, interval: string, active?: boolean }
 ---@return table result envelope { success, message?, data? }
-function standing.update(src, payload)
+local function updateOrder(src, payload)
     local cid = player.getIdentifier(src)
     if not cid then return { success = false } end
     payload = type(payload) == 'table' and payload or {}
@@ -232,6 +232,14 @@ function standing.update(src, payload)
 
     store.updateOrder(cid, id, fields.label, fields.amount, fields.interval, active, nextRun)
     return standing.list(src)
+end
+
+---Serialized per character: re-activating two paused orders at once otherwise both passed the
+---MaxActive count and both went live.
+function standing.update(src, payload)
+    local cid = player.getIdentifier(src)
+    if not cid then return { success = false } end
+    return util.withLock('standing:' .. cid, updateOrder, src, payload)
 end
 
 ---Deletes one of the caller's standing orders.
@@ -264,7 +272,17 @@ local function runOrder(row, src, now)
     local money    = actions.formatMoney(amount)
     local to       = (row.recipient_name ~= '' and row.recipient_name) or row.recipient
 
-    if not store.claimOrder(id, advance(due, interval, now), due) then return end
+    -- The payment goes out from whoever is on `src` at the moment of the debit, and the batch runs
+    -- order after order with database waits in between: a player who switched character meanwhile
+    -- would have the NEW character pay the old one's order. Checked before the claim, and again
+    -- after it with nothing yielding until the debit.
+    if player.getIdentifier(src) ~= row.citizenid then return end
+    local claimedNext = advance(due, interval, now)
+    if not store.claimOrder(id, claimedNext, due) then return end
+    if player.getIdentifier(src) ~= row.citizenid then
+        store.releaseOrder(id, claimedNext, due)
+        return
+    end
 
     local res = actions.send(src, { number = row.recipient, amount = amount, note = row.label },
         { category = CATEGORY, skipLimits = true })

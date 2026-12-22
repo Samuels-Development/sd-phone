@@ -425,24 +425,40 @@ function store.pendingCount(number)
     return row and tonumber(row.n) or 0
 end
 
+---Numbers whose queue is being drained right now.
+local drainingPending = {}
+
 ---Drains the queue for a number: returns its rows oldest-first and deletes them in one step,
 ---so a second concurrent drain gets nothing.
 ---@param number string target number digits
 ---@return { id: string, mid: string, sender: string, kind: string, body: string|nil, meta: string|nil, created_at: number }[]
 function store.takePending(number)
-    local rows = MySQL.query.await([[
-        SELECT id, mid, sender, kind, body, meta, created_at
-        FROM phone_pending_messages
-        WHERE number = ?
-        ORDER BY created_at ASC
-        LIMIT 500
-    ]], { number }) or {}
-    if #rows > 0 then
-        local ids = {}
-        for i = 1, #rows do ids[i] = rows[i].id end
-        local placeholders = ('?,'):rep(#ids):sub(1, -2)
-        MySQL.update.await(
-            'DELETE FROM phone_pending_messages WHERE id IN (' .. placeholders .. ')', ids)
+    -- The select and the delete are two awaits, so two overlapping drains (a SIM inserted while
+    -- the load drain runs) both read the same rows and delivered each message twice. One drain
+    -- per number at a time; the overlapping one gets nothing and the first delivers it all.
+    if not number or drainingPending[number] then return {} end
+    drainingPending[number] = true
+    local ok, rows = pcall(function()
+        local found = MySQL.query.await([[
+            SELECT id, mid, sender, kind, body, meta, created_at
+            FROM phone_pending_messages
+            WHERE number = ?
+            ORDER BY created_at ASC
+            LIMIT 500
+        ]], { number }) or {}
+        if #found > 0 then
+            local ids = {}
+            for i = 1, #found do ids[i] = found[i].id end
+            local placeholders = ('?,'):rep(#ids):sub(1, -2)
+            MySQL.update.await(
+                'DELETE FROM phone_pending_messages WHERE id IN (' .. placeholders .. ')', ids)
+        end
+        return found
+    end)
+    drainingPending[number] = nil
+    if not ok then
+        print(('[sd-phone] pending messages drain failed: %s'):format(tostring(rows)))
+        return {}
     end
     return rows
 end
