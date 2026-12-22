@@ -73,6 +73,8 @@ end
 ---call: the credit is consumed when a dial succeeds, survives failed dials (wrong number, busy)
 ---and disconnect drops it. Server-side so a spoofed dial request can't skip the toll.
 local credits = {}
+---Players whose coin debit is in flight, so a double click cannot charge twice.
+local paying = {}
 
 ---@return table coin the Coin config block (empty table when absent)
 local function coinCfg() return cfg.Coin or {} end
@@ -142,11 +144,21 @@ lib.callback.register('sd-phone:server:payphone:insertCoin', function(src, paylo
     local location = locationKey(payload.location)
     if not location or not nearLocation(src, location) then return fail('payphone.noPayphoneHere', 'No payphone here') end
     if credits[src] then return ok({ credited = true }) end
+    -- The framework money calls can yield, so a second click landing inside the first one's debit
+    -- would see no credit yet and charge again: one coin at a time per player.
+    if paying[src] then return fail('payphone.slowDown', 'Slow down') end
 
     local cost = tonumber(coinCfg().Cost) or 1
     local account = coinCfg().Account or 'cash'
-    if money.get(src, account) < cost then return fail('payphone.outOfCoins', 'No coins') end
-    money.remove(src, account, cost, 'payphone-call')
+    paying[src] = true
+    local okCall, paid = pcall(function()
+        if (tonumber(money.get(src, account)) or 0) < cost then return false end
+        return money.remove(src, account, cost, 'payphone-call') and true or false
+    end)
+    paying[src] = nil
+    if not okCall then print(('[sd-phone] payphone coin debit failed: %s'):format(tostring(paid))) end
+    -- No credit unless the money actually left the account: a refused debit is not a free call.
+    if not okCall or not paid then return fail('payphone.outOfCoins', 'No coins') end
     credits[src] = true
     return ok({ credited = true })
 end)
@@ -198,4 +210,5 @@ end)
 ---A dropped player forfeits any unspent coin credit (cache hygiene, not a refund policy).
 AddEventHandler('playerDropped', function()
     credits[source] = nil
+    paying[source] = nil
 end)
