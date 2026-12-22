@@ -1,5 +1,12 @@
 ---@type table CCTV settings (configs/cctv.lua): the camera list and the framing.
 local CFG = require 'configs.cctv'
+---@type CompanionHook Which screen is up: the phone itself or a companion device running the page.
+local screens = require 'client.companion'
+
+---@return boolean screenUp the phone or a companion device is on screen
+local function screenUp()
+    return screens.phoneOpen == true or screens.companionOpen == true
+end
 
 ---@type boolean Whether the section works at all.
 local ENABLED = CFG.Enabled ~= false
@@ -266,7 +273,9 @@ leaveCamera = function()
     active = nil
     releaseAt = GetGameTimer() + FOCUS_GRACE_MS
     TriggerEvent('sd-phone:client:cameraCursor', true)
-    SetNuiFocus(true, true)
+    -- Only with a screen to give it to: focus taken back onto a closed phone was a cursor floating
+    -- over nothing, with the game refusing input underneath it.
+    if screenUp() then SetNuiFocus(true, true) end
 end
 
 RegisterNUICallback('sd-phone:cctv:list', function(_, cb)
@@ -296,6 +305,13 @@ RegisterNUICallback('sd-phone:cctv:watch', function(data, cb)
     local res = lib.callback.await('sd-phone:server:mdt:cctv:watch', false, { cameraId = id })
     if type(res) ~= 'table' or res.success ~= true then
         cb({ success = false, message = type(res) == 'table' and res.message or 'Cameras are not available' })
+        return
+    end
+
+    -- The round-trip above can outlast the phone; a camera opened onto a closed one has nothing on
+    -- screen to leave it by.
+    if not screenUp() then
+        cb({ success = false, message = 'Cameras are not available' })
         return
     end
 
