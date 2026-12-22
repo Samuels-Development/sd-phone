@@ -17,7 +17,12 @@ function ensureListener(): void {
         if (!msg?.action) return;
         const refs = registry.get(msg.action);
         if (!refs?.size) return;
-        for (const ref of Array.from(refs)) ref.current(msg.data);
+        // Each handler on its own: one that throws must not keep the others from running, or a
+        // single bad payload (an end-of-call push, say) leaves the rest of the phone out of step.
+        for (const ref of Array.from(refs)) {
+            try { ref.current(msg.data); }
+            catch (err) { console.error(`[sd-phone] handler for ${msg.action} failed`, err); }
+        }
     });
 }
 

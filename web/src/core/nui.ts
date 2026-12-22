@@ -48,11 +48,17 @@ export async function fetchNui<TResp = unknown>(event: string, rawPayload?: unkn
     const url  = rpc ? `https://${resourceName}/${rpc}` : `https://${resourceName}/${event}`;
     const body = rpc ? { action: event, payload: payload ?? {} } : (payload ?? {});
 
-    const res = await fetch(url, {
-        method:  'POST',
-        headers: { 'Content-Type': 'application/json; charset=UTF-8' },
-        body:    JSON.stringify(body),
-    });
-    const text = await res.text();
-    return (text ? JSON.parse(text) : {}) as TResp;
+    try {
+        const res = await fetch(url, {
+            method:  'POST',
+            headers: { 'Content-Type': 'application/json; charset=UTF-8' },
+            body:    JSON.stringify(body),
+        });
+        const text = await res.text();
+        return (text ? JSON.parse(text) : {}) as TResp;
+    } catch (err) {
+        // Named, so the unhandled-rejection log below says which callback failed rather than a
+        // bare "Failed to fetch" or JSON error with no hint where it came from.
+        throw new Error(`fetchNui ${event} failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
 }
