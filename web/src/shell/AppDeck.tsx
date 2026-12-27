@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { getAppEntry, isPreviewApp, type AppId } from './appRegistry';
 import { getCardStage, getFullscreenStage, getSplitStage, registerFullscreenStage, registerSplitStage, subscribeCardStages } from './appDeckBridge';
 import { DeckActiveProvider } from './deckActive';
+import { restoreHostScroll, trackHostScroll } from './hostScroll';
 import { getCustomApp } from '@/stores/customAppsStore';
 import { useFoldOpen } from '@/stores/foldStore';
 import { useLocaleStore } from '@/stores/localeStore';
@@ -138,6 +139,7 @@ export function AppDeck({
             el = document.createElement('div');
             el.style.cssText = 'position:absolute;left:0;top:0;right:0;bottom:0;';
             el.setAttribute('data-deck-host', id);
+            trackHostScroll(el);
             hostsRef.current.set(id, el);
         }
         return el;
@@ -180,7 +182,10 @@ export function AppDeck({
                 slot = poolRef.current;
             }
 
-            if (slot && host.parentElement !== slot) slot.appendChild(host);
+            if (slot && host.parentElement !== slot) {
+                slot.appendChild(host);
+                if (slot !== poolRef.current) restoreHostScroll(host);
+            }
             host.style.pointerEvents = interactive ? 'auto' : 'none';
             if (interactive) host.removeAttribute('inert');
             else host.setAttribute('inert', '');
