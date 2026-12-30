@@ -15,8 +15,6 @@ const useAlarmStore = create<AlarmState>(() => ({ alarms: [], loaded: false, tes
 
 let started  = false;
 let fetching = false;
-// Bumped by every load and by resetAlarms, so a list requested for the previous character or SIM
-// can never land on the next one.
 let generation = 0;
 
 const byTime = (list: AlarmDef[]) =>
@@ -37,12 +35,6 @@ export function hydrateAlarms(force = false): void {
         .finally(() => { if (mine === generation) fetching = false; });
 }
 
-/**
- * Drops the alarms held for the previous character or SIM and loads the current one's. Without it
- * the old list kept firing for the new character until the phone was opened, and dismissing one
- * saved it under the new owner. Also announced to the shell (onAlarmsReset) so an alarm ringing or
- * snoozed for the previous owner stops with it.
- */
 export function resetAlarms(): void {
     generation++;
     started  = false;

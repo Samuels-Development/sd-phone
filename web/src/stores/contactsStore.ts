@@ -21,9 +21,6 @@ interface ContactsState {
 }
 
 let inFlight: Promise<void> | null = null;
-// Bumped by resetContacts. A load started for the previous SIM or character used to be handed back
-// to the refresh that followed the switch, and committed the old contacts and number with
-// `loaded: true`, so nothing ever loaded the right ones.
 let generation = 0;
 
 function fetchAndCommit(): Promise<void> {

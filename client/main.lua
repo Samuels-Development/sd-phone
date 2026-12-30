@@ -603,8 +603,6 @@ local function RevealPhone()
         return
     end
 
-    -- visibleApps is a server round trip: a second press landing inside it used to run a second
-    -- reveal on top of the first, and a close or logout inside it was undone when it came back.
     revealing = true
     local gen = openGen
     local fetched, visibleAppList, visibleDock = pcall(visibleApps)
@@ -774,7 +772,6 @@ local function OpenPhone(silent)
         print(('[sd-phone] phone open lookup failed: %s'):format(tostring(res)))
         return false
     end
-    -- Closed, logged out or already opened elsewhere while the server answered.
     if phoneState.open then return true end
     if gen ~= openGen then return false end
     if not res then
@@ -1124,7 +1121,8 @@ end
 
 -- Cuffs go on and players go down mid-session, so gating the open is not enough on its own: an
 -- already-open phone is taken away here. Without it the block is sidestepped by opening the phone
--- first and being cuffed after.
+-- first and being cuffed after. A lit torch or a live call holds the phone up without the UI, so
+-- going down also puts the torch out and drops the prop until the state clears.
 CreateThread(function()
     local wasIncapacitated = false
     while true do
@@ -1133,10 +1131,7 @@ CreateThread(function()
             if companion.companionOpen then TriggerEvent('sd-phone:client:companion:close') end
             if phoneState.open then ClosePhone() end
         end
-        -- The phone closing is not all of it: a lit torch or a live call kept the phone in hand
-        -- through cuffs or a fall. Going down puts the torch out and drops the prop once; the pose
-        -- comes back by itself when the state clears (a call still live picks the phone back up).
-        local incapacitated = pose.incapacitated()
+        local incapacitated = pose.wanted() and pose.incapacitated()
         if incapacitated ~= wasIncapacitated then
             wasIncapacitated = incapacitated
             if incapacitated and flashlightOn then
@@ -1476,10 +1471,7 @@ local function pushCharacterLoaded()
     -- phone's frame colour (closed-shell peeks, hand prop) is right before the first open.
     SetTimeout(2000, function() TriggerServerEvent('sd-phone:server:sim:requestPush') end)
 end
--- Every supported framework has to be listed: the page hydrates on this signal alone, so a
--- framework missing here leaves the phone on its pre-character state forever - no number, no
--- setup screen, nothing working. ox_core EMITS its event client-side rather than sending it, so
--- it takes AddEventHandler; RegisterNetEvent registers cleanly there and then never fires.
+
 ---@type boolean True between a framework's character-loaded and character-unloaded signals.
 local characterIn = false
 
@@ -1513,6 +1505,10 @@ local function onCharacterLoaded()
     pushCharacterLoaded()
 end
 
+-- Every supported framework has to be listed: the page hydrates on this signal alone, so a
+-- framework missing here leaves the phone on its pre-character state forever - no number, no
+-- setup screen, nothing working. ox_core EMITS its event client-side rather than sending it, so
+-- it takes AddEventHandler; RegisterNetEvent registers cleanly there and then never fires.
 RegisterNetEvent('QBCore:Client:OnPlayerLoaded', onCharacterLoaded)
 RegisterNetEvent('esx:playerLoaded', onCharacterLoaded)
 RegisterNetEvent('ND:characterLoaded', onCharacterLoaded)

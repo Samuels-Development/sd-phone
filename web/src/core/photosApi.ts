@@ -89,13 +89,10 @@ export interface PhotoPage {
 export const FIRST_PAGE_SIZE = 60;
 
 let firstPageCache: PhotoPage | null = null;
-// Bumped by resetPhotosCache, so a first page requested for the previous owner is not cached for
-// the next one when its answer lands after the switch.
 let cacheGeneration = 0;
 
 export function getCachedFirstPhotoPage(): PhotoPage | null { return firstPageCache; }
 
-/** Forgets the cached first page, so the next owner of the phone never sees the previous one's gallery. */
 export function resetPhotosCache(): void {
     firstPageCache = null;
     cacheGeneration++;

@@ -246,8 +246,6 @@ export function MusicProvider({ children }: { children: ReactNode }) {
         setTime(0);
         setDuration(0);
     }, []);
-    // A character logout: the song belonged to the character leaving, and the next one may have no
-    // phone at all to stop it from.
     useNuiEvent('sd-phone:client:characterUnloaded', stop);
 
     const seek = useCallback((t: number) => {

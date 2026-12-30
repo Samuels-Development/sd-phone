@@ -199,20 +199,12 @@ const RETAIN_IDLE_MS = 3 * 60_000;
 
 const ALARM_TEST_ID = '__alarm_test__';
 
-// How long an alarm rings before it stops by itself (iOS-style), when nobody acts on it.
 const ALARM_RING_MAX_MS = 2 * 60_000;
 
 const NON_TEXT_INPUT_TYPES = new Set([
     'range', 'checkbox', 'radio', 'button', 'submit', 'reset', 'file', 'color', 'image',
 ]);
 
-/**
- * Everything the page keeps between app visits that belongs to whoever owns the phone: the
- * Messages list and Photos first page shown while a fresh load runs, and every app's session
- * state (drafts, the open conversation, scroll spots). Left in place, a SIM or character switch
- * showed the previous owner's chats and gallery until the new load landed, or for good when it
- * failed.
- */
 function resetProfileCaches(): void {
     resetMessagesCache();
     resetPhotosCache();
@@ -443,6 +435,14 @@ function AppContent() {
         resetAlarms();
         resetContacts();
         resetProfileCaches();
+        lastOpenAppRef.current = null;
+        setCurrentApp(null);
+        setRecentApps([]);
+        setRetained([]);
+        setForegroundKeys({});
+        setNotifs([]);
+        setLockNotifs([]);
+        setPeekNotif(null);
     }, []));
 
     useNuiEvent('sd-phone:client:characterLoaded', useCallback(() => {
@@ -1182,17 +1182,12 @@ function AppContent() {
     useEffect(() => {
         if (!ringingAlarm || ringingAlarm.sound === false) return;
         const tones = useThemeStore.getState();
-        // resolveTone, like the call ringtone, so a custom or YouTube tone plays instead of
-        // silently falling back to the default.
         return startRingtone(
             resolveTone('ringtone', tones.ringtone, tones.customRingtones).url,
             Math.max(0, Math.min(1, tones.ringtoneVol / 100)),
         );
     }, [ringingAlarm]);
 
-    // An alarm stops on its own after a while, as a real phone's does. Its Stop/Snooze buttons live
-    // in the open phone only, and a player who cannot open it (dead, downed, cuffed, no phone item)
-    // used to have it loop for as long as that lasted.
     useEffect(() => {
         if (!ringingAlarm) return;
         const id = window.setTimeout(() => {
@@ -1201,7 +1196,6 @@ function AppContent() {
         return () => window.clearTimeout(id);
     }, [ringingAlarm, dismissAlarm]);
 
-    // A character or SIM switch: whatever was ringing or snoozed belonged to the previous owner.
     useEffect(() => onAlarmsReset(() => {
         if (snoozeTimerRef.current) { window.clearTimeout(snoozeTimerRef.current); snoozeTimerRef.current = null; }
         lastFiredRef.current = {};
@@ -1220,8 +1214,6 @@ function AppContent() {
 
     const COOLDOWN_MS = 60_000;
     const lastFiredRef = useRef<Record<string, number>>({});
-    // Alarms follow the clock the phone shows: with "game time" on they are set against the game
-    // clock, so ringing them at the PC's time had them go off at a moment the screen never showed.
     const gameTime = useThemeStore(s => s.gameTime);
     const { alarms: armedList } = useAlarms();
     const armed = armedList.some(a => a.enabled);
@@ -1234,8 +1226,6 @@ function AppContent() {
             if (due) { lastFiredRef.current[due.id] = ms; fireAlarm(due); }
         };
         if (gameTime) {
-            // A game minute lasts about two real seconds, so a poll would skip most of them: each
-            // pushed minute is checked as it arrives instead.
             const now = useGameClockStore.getState().clock;
             if (now) check(now.hour, now.minute);
             return useGameClockStore.subscribe((s, prev) => {
@@ -1247,8 +1237,6 @@ function AppContent() {
         const id = window.setInterval(tick, 5000);
         return () => window.clearInterval(id);
     }, [fireAlarm, gameTime]);
-    // The client only samples the game clock while the phone is up; an armed game-time alarm asks
-    // it to keep doing so with the phone away.
     useEffect(() => {
         if (!isFiveM) return;
         void fetchNui('sd-phone:gameClock:watch', { on: gameTime && armed }).catch(() => {});

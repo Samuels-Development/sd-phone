@@ -81,7 +81,6 @@ export function getCachedMessages(): MessagesState | null { return listCache; }
 
 export function cacheMessages(state: MessagesState): void { listCache = state; }
 
-/** Forgets the cached list, so the next owner of the phone never sees the previous one's chats. */
 export function resetMessagesCache(): void { listCache = null; }
 
 export async function loadThread(id: string): Promise<Conversation | null> {

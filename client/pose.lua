@@ -128,11 +128,13 @@ end)
 function pose.shouldHold()
     if not config.Phone.HoldAnimation then return false end
     if cameraOn and not phonecam.active() then return false end
-    if not (phoneOpen or torchOn or inCall) then return false end
-    -- A dead, cuffed or downed ped has animations of its own to play. The watchdog below used to
-    -- replay the hold clip over them every 500 ms (a lit torch or a live call kept it going), so a
-    -- cuffed player stood with a phone at their ear instead of their hands behind their back.
-    return not pose.incapacitated()
+    return pose.wanted() and not pose.incapacitated()
+end
+
+---Whether anything asks for the phone in hand: the UI, the torch or a live call.
+---@return boolean
+function pose.wanted()
+    return phoneOpen or torchOn or inCall
 end
 
 ---Whether the ped is in a state the hold clip must not fight: dead, or restrained / downed where
