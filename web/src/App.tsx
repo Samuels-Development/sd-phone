@@ -503,6 +503,10 @@ function AppContent() {
             setAppsReady(!isFiveM);
         }
         setSavedLayout(data.homeLayout ? parseLayout(data.homeLayout) : (data.sim?.enabled ? null : loadHomeLayout()));
+        pendingCcApp.current = null;
+        pendingLaunchLink.current = undefined;
+        setLaunchTrigger(0);
+        lockedRef.current = data.locked;
         setLocked(data.locked);
         setBattery(data.battery);
         useBatteryStore.getState().setLevel(data.battery);

@@ -115,12 +115,11 @@ export function Lockscreen({ use24h, showDate, wallpaper, unlockTrigger, onUnloc
          
     }, [unlockTrigger]);
 
-    const seenLaunch = useRef(launchTrigger);
+    const seenLaunch = useRef(0);
     useEffect(() => {
-        if (launchTrigger !== seenLaunch.current) {
-            seenLaunch.current = launchTrigger;
-            latest.current.requestLaunch();
-        }
+        const fresh = launchTrigger > seenLaunch.current;
+        seenLaunch.current = launchTrigger;
+        if (fresh) latest.current.requestLaunch();
          
     }, [launchTrigger]);
 
