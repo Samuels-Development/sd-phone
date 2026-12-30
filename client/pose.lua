@@ -3,6 +3,8 @@ local config = require 'configs.config'
 ---@type table Scripted phone camera (client.phonecam): whether IT frames the shot decides which
 ---clip we hold, and whether we hold one at all.
 local phonecam = require 'client.phonecam'
+---@type table Restrained / incapacitated checks (bridge.client.playerstate).
+local playerstate = require 'bridge.client.playerstate'
 
 ---@type table Module table; the table returned at end of file.
 local pose = {}
@@ -126,7 +128,24 @@ end)
 function pose.shouldHold()
     if not config.Phone.HoldAnimation then return false end
     if cameraOn and not phonecam.active() then return false end
+    return pose.wanted() and not pose.incapacitated()
+end
+
+---Whether anything asks for the phone in hand: the UI, the torch or a live call.
+---@return boolean
+function pose.wanted()
     return phoneOpen or torchOn or inCall
+end
+
+---Whether the ped is in a state the hold clip must not fight: dead, or restrained / downed where
+---the server's config already takes the phone away for it (Phone.BlockWhileCuffed / Downed).
+---@return boolean
+function pose.incapacitated()
+    local ped = cache.ped
+    if ped and ped ~= 0 and IsEntityDead(ped) then return true end
+    if config.Phone.BlockWhileCuffed and playerstate.isCuffed() then return true end
+    if config.Phone.BlockWhileDowned and playerstate.isDowned() then return true end
+    return false
 end
 
 ---@type table<string, { dict: string, anim: string }> Every clip a pose.clipOverride has handed out, by

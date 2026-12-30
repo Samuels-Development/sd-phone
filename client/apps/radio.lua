@@ -136,3 +136,17 @@ RegisterNetEvent('sd-phone:client:radio:forceoff', function(data)
     SendNUIMessage({ action = 'sd-phone:radio:forceoff', data = data })
     pushStatus()
 end)
+
+---Character logout (client/main.lua): the session belongs to the character, so it is dropped
+---whole. Leaving the channel here is what stops a switch from one character to another keeping
+---the first one's frequency - a restricted police or EMS band included, which the server only
+---re-checks when a tune is asked for. The next character's saved prefs are fetched afresh.
+AddEventHandler('sd-phone:client:characterUnloaded', function()
+    local wasOn = state.on
+    state.on, state.standby = false, false
+    state.freq, state.volume = 1.0, 50
+    seeded = false
+    voice.setRadioChannel(0)
+    if wasOn then TriggerServerEvent('sd-phone:server:radio:presence', 0) end
+    pushStatus()
+end)

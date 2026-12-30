@@ -81,6 +81,8 @@ export function getCachedMessages(): MessagesState | null { return listCache; }
 
 export function cacheMessages(state: MessagesState): void { listCache = state; }
 
+export function resetMessagesCache(): void { listCache = null; }
+
 export async function loadThread(id: string): Promise<Conversation | null> {
     if (!isFiveM) return CONVERSATIONS.map(cloneConv).find(c => c.id === id) ?? null;
     const res = await apiData<{ conversation: Conversation }>('sd-phone:messages:thread', { id });

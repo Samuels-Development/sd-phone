@@ -5,15 +5,17 @@ import type { AlarmDef } from '@/apps/clock/data';
 
 
 interface AlarmState {
-    alarms:    AlarmDef[];
-    loaded:    boolean;
-    testNonce: number;
+    alarms:     AlarmDef[];
+    loaded:     boolean;
+    testNonce:  number;
+    resetNonce: number;
 }
 
-const useAlarmStore = create<AlarmState>(() => ({ alarms: [], loaded: false, testNonce: 0 }));
+const useAlarmStore = create<AlarmState>(() => ({ alarms: [], loaded: false, testNonce: 0, resetNonce: 0 }));
 
 let started  = false;
 let fetching = false;
+let generation = 0;
 
 const byTime = (list: AlarmDef[]) =>
     [...list].sort((a, b) => (a.hour * 60 + a.minute) - (b.hour * 60 + b.minute));
@@ -23,12 +25,26 @@ function commit(next: AlarmDef[]) {
 }
 
 export function hydrateAlarms(force = false): void {
-    if (fetching || (started && !force)) return;
+    if (!force && (fetching || started)) return;
     started  = true;
     fetching = true;
+    const mine = ++generation;
     void getAlarms()
-        .then(list => { useAlarmStore.setState({ alarms: byTime(list), loaded: true }); })
-        .finally(() => { fetching = false; });
+        .then(list => { if (mine === generation) useAlarmStore.setState({ alarms: byTime(list), loaded: true }); })
+        .catch(() => {})
+        .finally(() => { if (mine === generation) fetching = false; });
+}
+
+export function resetAlarms(): void {
+    generation++;
+    started  = false;
+    fetching = false;
+    useAlarmStore.setState(s => ({ alarms: [], loaded: false, resetNonce: s.resetNonce + 1 }));
+    hydrateAlarms(true);
+}
+
+export function onAlarmsReset(handler: () => void): () => void {
+    return useAlarmStore.subscribe((s, prev) => { if (s.resetNonce !== prev.resetNonce) handler(); });
 }
 
 export function saveAlarm(a: AlarmDef): void {

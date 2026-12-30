@@ -21,11 +21,14 @@ interface ContactsState {
 }
 
 let inFlight: Promise<void> | null = null;
+let generation = 0;
 
 function fetchAndCommit(): Promise<void> {
     if (!inFlight) {
-        inFlight = loadPhoneState()
+        const mine = generation;
+        const request: Promise<void> = loadPhoneState()
             .then(state => {
+                if (mine !== generation) return;
                 useContactsStore.setState({
                     contacts: state.contacts,
                     recents:  state.recents,
@@ -36,7 +39,8 @@ function fetchAndCommit(): Promise<void> {
                 });
             })
             .catch(() => {})
-            .finally(() => { inFlight = null; });
+            .finally(() => { if (inFlight === request) inFlight = null; });
+        inFlight = request;
     }
     return inFlight;
 }
@@ -70,6 +74,8 @@ export function useContacts(...keys: (keyof ContactsState)[]): unknown {
 }
 
 export function resetContacts(): void {
+    generation++;
+    inFlight = null;
     const wasLoaded = useContactsStore.getState().loaded;
     useContactsStore.setState({ contacts: [], recents: [], myNumber: '', myName: '', card: {}, loaded: false });
     if (wasLoaded) void useContactsStore.getState().refresh();

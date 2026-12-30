@@ -89,8 +89,14 @@ export interface PhotoPage {
 export const FIRST_PAGE_SIZE = 60;
 
 let firstPageCache: PhotoPage | null = null;
+let cacheGeneration = 0;
 
 export function getCachedFirstPhotoPage(): PhotoPage | null { return firstPageCache; }
+
+export function resetPhotosCache(): void {
+    firstPageCache = null;
+    cacheGeneration++;
+}
 
 export async function apiListPhotos(cursor?: string | null, filter?: PhotoFilter, limit?: number): Promise<PhotoPage> {
     if (!isFiveM) {
@@ -107,6 +113,7 @@ export async function apiListPhotos(cursor?: string | null, filter?: PhotoFilter
             },
         };
     }
+    const generationAtRequest = cacheGeneration;
     const data = await apiData<{
         photos: ServerPhoto[]; nextCursor?: string | null; counts?: PhotoCounts; canImport?: boolean;
     }>('sd-phone:photos:list', { cursor: cursor ?? null, filter: filter ?? null, limit: limit ?? null });
@@ -116,7 +123,7 @@ export async function apiListPhotos(cursor?: string | null, filter?: PhotoFilter
         nextCursor: data?.nextCursor ?? null,
         counts:     data?.counts,
     };
-    if (!cursor && !filter) firstPageCache = page;
+    if (!cursor && !filter && generationAtRequest === cacheGeneration) firstPageCache = page;
     return page;
 }
 

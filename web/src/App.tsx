@@ -80,10 +80,12 @@ import { useNoServiceArea, useServiceBars, useServiceStore } from '@/stores/serv
 import { useWifiConnected, useWifiStore } from '@/stores/wifiStore';
 import { useBluetoothStore } from '@/stores/bluetoothStore';
 import { resetContacts, syncSimNumber } from '@/stores/contactsStore';
-import { playOnce } from '@/apps/settings/tonePlayer';
-import { resolveTone, toneUrl } from '@/apps/settings/tones';
+import { resetMessagesCache } from '@/shared/chat/messagesApi';
+import { resetPhotosCache } from '@/core/photosApi';
+import { playOnce, startRingtone } from '@/apps/settings/tonePlayer';
+import { resolveTone } from '@/apps/settings/tones';
 import { AlarmRinging, AlarmPeekBanner } from '@/apps/clock/AlarmRinging';
-import { alarmsSnapshot, disableAlarm, hydrateAlarms, onTestAlarm } from '@/stores/alarmStore';
+import { alarmsSnapshot, disableAlarm, hydrateAlarms, onAlarmsReset, onTestAlarm, resetAlarms, useAlarms } from '@/stores/alarmStore';
 import { tmFinish, useTimer } from '@/stores/timerStore';
 import { isRepeating } from '@/apps/clock/data';
 import type { AlarmDef } from '@/apps/clock/data';
@@ -197,9 +199,17 @@ const RETAIN_IDLE_MS = 3 * 60_000;
 
 const ALARM_TEST_ID = '__alarm_test__';
 
+const ALARM_RING_MAX_MS = 2 * 60_000;
+
 const NON_TEXT_INPUT_TYPES = new Set([
     'range', 'checkbox', 'radio', 'button', 'submit', 'reset', 'file', 'color', 'image',
 ]);
+
+function resetProfileCaches(): void {
+    resetMessagesCache();
+    resetPhotosCache();
+    clearSessionState('');
+}
 
 function isTextEntry(el: EventTarget | null): boolean {
     const t = el as HTMLElement | null;
@@ -374,6 +384,8 @@ function AppContent() {
         useNotifPrefsStore.getState().reset();
         void useNotifPrefsStore.getState().hydrate();
         resetContacts();
+        resetAlarms();
+        resetProfileCaches();
         setNotifs([]);
         setLockNotifs([]);
         setPeekNotif(null);
@@ -419,8 +431,23 @@ function AppContent() {
         useThemeStore.getState().applyWallpaperProfile(key);
     }, [resetProfileUi]);
 
+    useNuiEvent('sd-phone:client:characterUnloaded', useCallback(() => {
+        resetAlarms();
+        resetContacts();
+        resetProfileCaches();
+        lastOpenAppRef.current = null;
+        setCurrentApp(null);
+        setRecentApps([]);
+        setRetained([]);
+        setForegroundKeys({});
+        setNotifs([]);
+        setLockNotifs([]);
+        setPeekNotif(null);
+    }, []));
+
     useNuiEvent('sd-phone:client:characterLoaded', useCallback(() => {
         appProfileReadyRef.current = false;
+        resetAlarms();
         useThemeStore.getState().hydrate();
         useLocaleStore.getState().hydrate();
         void useNotifPrefsStore.getState().hydrate();
@@ -1155,12 +1182,28 @@ function AppContent() {
     useEffect(() => {
         if (!ringingAlarm || ringingAlarm.sound === false) return;
         const tones = useThemeStore.getState();
-        const audio = new Audio(toneUrl('ringtone', tones.ringtone));
-        audio.loop = true;
-        audio.volume = Math.max(0, Math.min(1, tones.ringtoneVol / 100));
-        void audio.play().catch(() => {});
-        return () => { audio.pause(); };
+        return startRingtone(
+            resolveTone('ringtone', tones.ringtone, tones.customRingtones).url,
+            Math.max(0, Math.min(1, tones.ringtoneVol / 100)),
+        );
     }, [ringingAlarm]);
+
+    useEffect(() => {
+        if (!ringingAlarm) return;
+        const id = window.setTimeout(() => {
+            if (ringingAlarmRef.current === ringingAlarm) dismissAlarm(false);
+        }, ALARM_RING_MAX_MS);
+        return () => window.clearTimeout(id);
+    }, [ringingAlarm, dismissAlarm]);
+
+    useEffect(() => onAlarmsReset(() => {
+        if (snoozeTimerRef.current) { window.clearTimeout(snoozeTimerRef.current); snoozeTimerRef.current = null; }
+        lastFiredRef.current = {};
+        if (ringingAlarmRef.current) {
+            setRingingAlarm(null);
+            setPeek(null);
+        }
+    }), []);
 
     useEffect(() => {
         if (ringingAlarm && !phoneOpen) {
@@ -1171,19 +1214,33 @@ function AppContent() {
 
     const COOLDOWN_MS = 60_000;
     const lastFiredRef = useRef<Record<string, number>>({});
+    const gameTime = useThemeStore(s => s.gameTime);
+    const { alarms: armedList } = useAlarms();
+    const armed = armedList.some(a => a.enabled);
     useEffect(() => {
-        const tick = () => {
+        const check = (h: number, m: number) => {
             if (ringingAlarmRef.current) return;
-            const now = new Date();
-            const h = now.getHours(), m = now.getMinutes();
-            const ms = now.getTime();
+            const ms = Date.now();
             const due = alarmsSnapshot().find(a =>
                 a.enabled && a.hour === h && a.minute === m && ms - (lastFiredRef.current[a.id] ?? 0) > COOLDOWN_MS);
             if (due) { lastFiredRef.current[due.id] = ms; fireAlarm(due); }
         };
+        if (gameTime) {
+            const now = useGameClockStore.getState().clock;
+            if (now) check(now.hour, now.minute);
+            return useGameClockStore.subscribe((s, prev) => {
+                const c = s.clock;
+                if (c && (c.hour !== prev.clock?.hour || c.minute !== prev.clock?.minute)) check(c.hour, c.minute);
+            });
+        }
+        const tick = () => { const now = new Date(); check(now.getHours(), now.getMinutes()); };
         const id = window.setInterval(tick, 5000);
         return () => window.clearInterval(id);
-    }, [fireAlarm]);
+    }, [fireAlarm, gameTime]);
+    useEffect(() => {
+        if (!isFiveM) return;
+        void fetchNui('sd-phone:gameClock:watch', { on: gameTime && armed }).catch(() => {});
+    }, [gameTime, armed]);
 
     useEffect(() => onTestAlarm(() => {
         fireAlarm({ id: ALARM_TEST_ID, hour: 0, minute: 0, label: 'Test Alarm', days: '', enabled: true });

@@ -419,3 +419,11 @@ AddEventHandler('onResourceStop', function(res)
         exitCameraView()
     end
 end)
+
+---Character logout (client/main.lua): the camera is normally closed by the page when the phone
+---closes, but a view left behind would carry over to the next character with the HUD hidden and
+---the camera keys disabled, so it is released here as well.
+AddEventHandler('sd-phone:client:characterUnloaded', function()
+    stopFlash()
+    exitCameraView()
+end)

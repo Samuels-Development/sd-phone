@@ -246,6 +246,8 @@ export function MusicProvider({ children }: { children: ReactNode }) {
         setTime(0);
         setDuration(0);
     }, []);
+    useNuiEvent('sd-phone:client:characterUnloaded', stop);
+
     const seek = useCallback((t: number) => {
         if (isYt(current)) ytRef.current?.seekTo?.(t, true);
         else if (audioRef.current) audioRef.current.currentTime = t;
