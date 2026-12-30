@@ -1006,4 +1006,24 @@ function util.waypointCode(x, y, label, icon, color)
     }))
 end
 
+---@type table<string, boolean> Keys currently held by util.withLock.
+local held = {}
+
+---Runs `fn` with `key` held, so two requests for the same key run one after the other instead of
+---interleaving at their awaits. For check-then-write caps (count, then insert): without it two
+---concurrent requests both passed the count and both inserted, landing past the cap. A request
+---arriving while the key is held waits its turn. Errors are rethrown after the key is released.
+---Must be called from a coroutine (any event handler or callback).
+---@param key string
+---@param fn function
+---@return ... fn's results
+function util.withLock(key, fn, ...)
+    while held[key] do Wait(0) end
+    held[key] = true
+    local res = table.pack(pcall(fn, ...))
+    held[key] = nil
+    if not res[1] then error(res[2], 0) end
+    return table.unpack(res, 2, res.n)
+end
+
 return util

@@ -159,7 +159,7 @@ end
 ---@param src integer player server id
 ---@param payload table { number: string, name?: string, label: string, amount: number, interval: string, firstRun?: number }
 ---@return table result envelope { success, message?, data? }
-function standing.create(src, payload)
+local function createOrder(src, payload)
     local cid = player.getIdentifier(src)
     if not cid then return { success = false } end
     if SO.Enabled == false then return fail('banking.standingDisabled', 'Standing orders are turned off') end
@@ -199,12 +199,22 @@ function standing.create(src, payload)
     return standing.list(src)
 end
 
+---Serialized per character with standing.update, so the two cannot pass the MaxActive count together.
+---@param src integer player server id
+---@param payload table see createOrder
+---@return table result envelope { success, message?, data? }
+function standing.create(src, payload)
+    local cid = player.getIdentifier(src)
+    if not cid then return { success = false } end
+    return util.withLock('standing:' .. cid, createOrder, src, payload)
+end
+
 ---Edits one of the caller's standing orders. Switching a paused order back on brings its next run
 ---forward to now when the schedule ran past while it slept, so it does not sit dormant.
 ---@param src integer player server id
 ---@param payload table { id: string|number, label: string, amount: number, interval: string, active?: boolean }
 ---@return table result envelope { success, message?, data? }
-function standing.update(src, payload)
+local function updateOrder(src, payload)
     local cid = player.getIdentifier(src)
     if not cid then return { success = false } end
     payload = type(payload) == 'table' and payload or {}
@@ -232,6 +242,14 @@ function standing.update(src, payload)
 
     store.updateOrder(cid, id, fields.label, fields.amount, fields.interval, active, nextRun)
     return standing.list(src)
+end
+
+---Serialized per character: re-activating two paused orders at once otherwise both passed the
+---MaxActive count and both went live.
+function standing.update(src, payload)
+    local cid = player.getIdentifier(src)
+    if not cid then return { success = false } end
+    return util.withLock('standing:' .. cid, updateOrder, src, payload)
 end
 
 ---Deletes one of the caller's standing orders.
@@ -264,7 +282,13 @@ local function runOrder(row, src, now)
     local money    = actions.formatMoney(amount)
     local to       = (row.recipient_name ~= '' and row.recipient_name) or row.recipient
 
-    if not store.claimOrder(id, advance(due, interval, now), due) then return end
+    if player.getIdentifier(src) ~= row.citizenid then return end
+    local claimedNext = advance(due, interval, now)
+    if not store.claimOrder(id, claimedNext, due) then return end
+    if player.getIdentifier(src) ~= row.citizenid then
+        store.releaseOrder(id, claimedNext, due)
+        return
+    end
 
     local res = actions.send(src, { number = row.recipient, amount = amount, note = row.label },
         { category = CATEGORY, skipLimits = true })
