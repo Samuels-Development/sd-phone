@@ -6372,6 +6372,9 @@
   },
   "shell": {
     "airplaneMode": "Mode Avion",
+    "appCrashBody": "Ferme-la puis rouvre-la. Si ça se reproduit, consulte la console F8 pour les détails à signaler.",
+    "appCrashClose": "Fermer",
+    "appCrashTitle": "Cette app a cessé de fonctionner",
     "brightness": "Luminosité",
     "camera": "Appareil photo",
     "cancel": "Annuler",

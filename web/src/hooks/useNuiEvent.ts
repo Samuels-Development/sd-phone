@@ -17,7 +17,10 @@ function ensureListener(): void {
         if (!msg?.action) return;
         const refs = registry.get(msg.action);
         if (!refs?.size) return;
-        for (const ref of Array.from(refs)) ref.current(msg.data);
+        for (const ref of Array.from(refs)) {
+            try { ref.current(msg.data); }
+            catch (err) { console.error(`[sd-phone] handler for ${msg.action} failed`, err); }
+        }
     });
 }
 

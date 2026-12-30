@@ -2,12 +2,19 @@ import { Component } from 'react';
 import type { ErrorInfo, ReactNode } from 'react';
 
 import { t } from '@/i18n';
+import { fetchNui, isFiveM } from '@/core/nui';
 
 interface Props { children: ReactNode }
 interface State { failed: boolean }
 
+const MAX_RESTARTS = 3;
+const RESTART_WINDOW_MS = 60_000;
+const RESTART_DELAY_MS = 600;
+
 export class ErrorBoundary extends Component<Props, State> {
     state: State = { failed: false };
+    private restarts: number[] = [];
+    private timer: number | undefined;
 
     static getDerivedStateFromError(): State {
         return { failed: true };
@@ -15,6 +22,17 @@ export class ErrorBoundary extends Component<Props, State> {
 
     componentDidCatch(error: Error, info: ErrorInfo) {
         console.error('[sd-phone] interface crashed:', error, info.componentStack);
+        if (isFiveM) void fetchNui('sd-phone:close').catch(() => {});
+        const now = Date.now();
+        this.restarts = this.restarts.filter(at => now - at < RESTART_WINDOW_MS);
+        if (this.restarts.length >= MAX_RESTARTS) return;
+        this.restarts.push(now);
+        window.clearTimeout(this.timer);
+        this.timer = window.setTimeout(() => this.setState({ failed: false }), RESTART_DELAY_MS);
+    }
+
+    componentWillUnmount() {
+        window.clearTimeout(this.timer);
     }
 
     render() {
@@ -39,6 +57,46 @@ export class ErrorBoundary extends Component<Props, State> {
                 }}
             >
                 {t('shell.crashMessage', 'The phone hit an error and had to stop. Ask an admin to restart sd-phone, and check the F8 console for the details to report.')}
+            </div>
+        );
+    }
+}
+
+interface AppProps { children: ReactNode; resetKey: number; onClose: () => void }
+interface AppState { failed: boolean; resetKey: number }
+
+export class AppErrorBoundary extends Component<AppProps, AppState> {
+    state: AppState = { failed: false, resetKey: this.props.resetKey };
+
+    static getDerivedStateFromError(): Partial<AppState> {
+        return { failed: true };
+    }
+
+    static getDerivedStateFromProps(props: AppProps, state: AppState): Partial<AppState> | null {
+        return props.resetKey !== state.resetKey ? { failed: false, resetKey: props.resetKey } : null;
+    }
+
+    componentDidCatch(error: Error, info: ErrorInfo) {
+        console.error('[sd-phone] app crashed:', error, info.componentStack);
+    }
+
+    render() {
+        if (!this.state.failed) return this.props.children;
+        return (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-base px-10 text-center font-sf">
+                <div className="text-[17px] font-semibold text-black dark:text-white">
+                    {t('shell.appCrashTitle', 'This app stopped working')}
+                </div>
+                <div className="text-[14px] text-black/55 dark:text-white/55">
+                    {t('shell.appCrashBody', 'Close it and open it again. If it keeps happening, check the F8 console for the details to report.')}
+                </div>
+                <button
+                    type="button"
+                    onClick={this.props.onClose}
+                    className="rounded-full bg-ios-blue px-6 py-2.5 text-[15px] font-semibold text-white active:opacity-80"
+                >
+                    {t('shell.appCrashClose', 'Close')}
+                </button>
             </div>
         );
     }

@@ -6848,6 +6848,9 @@
   },
   "shell": {
     "airplaneMode": "Airplane Mode",
+    "appCrashBody": "Close it and open it again. If it keeps happening, check the F8 console for the details to report.",
+    "appCrashClose": "Close",
+    "appCrashTitle": "This app stopped working",
     "brightness": "Brightness",
     "camera": "Camera",
     "cancel": "Cancel",
