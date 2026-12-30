@@ -273,8 +273,6 @@ leaveCamera = function()
     active = nil
     releaseAt = GetGameTimer() + FOCUS_GRACE_MS
     TriggerEvent('sd-phone:client:cameraCursor', true)
-    -- Only with a screen to give it to: focus taken back onto a closed phone was a cursor floating
-    -- over nothing, with the game refusing input underneath it.
     if screenUp() then SetNuiFocus(true, true) end
 end
 
@@ -308,8 +306,6 @@ RegisterNUICallback('sd-phone:cctv:watch', function(data, cb)
         return
     end
 
-    -- The round-trip above can outlast the phone; a camera opened onto a closed one has nothing on
-    -- screen to leave it by.
     if not screenUp() then
         cb({ success = false, message = 'Cameras are not available' })
         return

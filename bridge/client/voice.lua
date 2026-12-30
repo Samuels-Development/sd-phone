@@ -53,15 +53,10 @@ end
 ---proximity, call and radio through, and the one it expects to be selected.
 local PMA_VOICE_TARGET <const> = 1
 
----Mutes or unmutes the local mic on the call, the way a phone's Mute button does.
+---Mutes or unmutes the local mic for call, radio AND proximity.
 ---
----Switching the voice target to 0 (plain talking in the player's own channel) keeps the voice off
----the call parties' channels, while players standing nearby, who LISTEN to that channel, still
----hear the player as before. Unmuting selects pma-voice's own target again.
----
----The input distance is deliberately left alone. It used to be forced to 0 on mute and to 9999 on
----unmute, but pma-voice never sets it and its README warns that overriding it breaks the voice
----system: every unmute left the player on a 9999 m value pma-voice never chose.
+---Voice target 0 carries none of the channels pma-voice adds to its own target, so nobody is sent
+---the voice. The input distance stays untouched: pma-voice warns against other scripts setting it.
 ---@param on boolean true to mute
 ---@return boolean handled false when the backend has no way to mute
 function voice.setMuted(on)

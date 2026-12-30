@@ -618,8 +618,6 @@ local screens = require 'client.companion'
 ---@return string|nil reason
 local function open(data)
     if not ENABLED or type(data) ~= 'table' then return false, 'Cameras are not available' end
-    -- The server round-trip before this can outlast the phone: opening a camera onto a closed
-    -- phone left the watcher looking through it with nothing on screen to leave by.
     if not (screens.phoneOpen or screens.companionOpen) then return false, 'Cameras are not available' end
 
     local target = tonumber(data.target)
@@ -659,9 +657,6 @@ local function open(data)
         if ped ~= 0 then break end
         Wait(100)
         waited = waited + 100
-        -- Closed (or cuffed, downed...) while the unit was loading: leaveCamera has already run,
-        -- given the character back and cleared `active`. Carrying on would switch the camera on
-        -- after it, with every loop that could switch it off again already gone.
         if active ~= mine then return false, 'Could not reach that unit' end
     end
     if active ~= mine then return false, 'Could not reach that unit' end
@@ -726,7 +721,7 @@ leaveCamera = function()
     if was then
         SendNUIMessage({ action = 'sd-phone:mdt:bodycam:exit', data = {} })
         TriggerEvent('sd-phone:client:cameraCursor', true)
-        SetNuiFocus(true, true)
+        if screens.phoneOpen or screens.companionOpen then SetNuiFocus(true, true) end
         TriggerServerEvent('sd-phone:server:mdt:cameras:leave', { cameraId = was.cameraId })
     end
 end

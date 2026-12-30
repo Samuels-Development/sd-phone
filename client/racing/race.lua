@@ -577,8 +577,6 @@ end
 function race.stop(finished)
     local state = active
     if not state then
-        -- No race is live yet, but one may be counting down: cancel it so its thread stands down
-        -- and the grid freeze is lifted rather than left on the car.
         if countdownFrozen and countdownOwner then
             local owner, held = countdownOwner, countdownFrozen
             epoch = epoch + 1
