@@ -51,8 +51,6 @@ export const useCallStore = create<CallState>((set, get) => ({
     connected: (d) => { if (get().channel === d.channel) set({ phase: 'active', startedAt: Date.now() }); },
     roster:    (d) => set({ others: d.others ?? [], pending: d.pending ?? null }),
     setMinimised: (v) => { set({ minimised: v }); if (isFiveM) void fetchNui('sd-phone:call:minimised', { on: v }); },
-    // An end names its channel; one for another call (a late teardown of the previous one) must
-    // not wipe the call now on screen. An end with no channel still ends whatever is up.
     endsCurrent: (channel) => {
         const cur = get().channel;
         return channel == null || cur == null || cur === channel;

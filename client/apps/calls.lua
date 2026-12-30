@@ -113,8 +113,7 @@ RegisterNUICallback('sd-phone:call:voiceCapabilities', function(_, cb)
 end)
 
 ---@type table<number, number> Channels whose end has been seen -> GetGameTimer() when, so a ring
----for one of them that arrives late is never shown. Channels are never reused while the resource
----runs; entries are pruned after a minute so the table stays small.
+---for one of them still waiting on the phone to open is dropped. Entries are pruned after a minute.
 local endedChannels = {}
 
 ---@param channel any
@@ -139,7 +138,7 @@ end
 ---@param data table { channel: number, name?: string, number: string, video?: boolean }
 RegisterNetEvent('sd-phone:client:call:incoming', function(data)
     local channel = type(data) == 'table' and data.channel or nil
-    if channel ~= nil and endedChannels[channel] then return end
+    if channel ~= nil then endedChannels[channel] = nil end
     if config.Phone.OpenOnIncomingCall then
         exports['sd-phone']:open({ silent = true })
         Wait(200)

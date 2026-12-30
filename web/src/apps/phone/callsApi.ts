@@ -82,10 +82,6 @@ export async function addToCall(number: string): Promise<DialResult> {
     return { success: res.success, message: res.message, channel: res.data?.channel };
 }
 
-/**
- * The server's view of this player's call, telling a failed request apart from "no call": acting
- * on a failure as if it were "no call" would hang up the screen of a call that is still live.
- */
 export async function fetchCurrentCall(): Promise<{ ok: boolean; call: CurrentCall | null }> {
     if (!isFiveM) return { ok: false, call: null };
     try {

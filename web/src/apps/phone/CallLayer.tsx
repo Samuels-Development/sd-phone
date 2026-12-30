@@ -184,18 +184,12 @@ export function CallLayer({ wallpaper }: { wallpaper?: string }) {
 
     useNuiEvent('sd-phone:open', reconcile);
 
-    // Safety net for a ring the server no longer knows about. Every end is pushed, but a push can
-    // be lost (a dropped net event, a ring that reached this phone after its own end), and an
-    // incoming ring left on screen loops its ringtone until some other call replaces it. While a
-    // ring is up the server is asked now and then, and a call it has no record of is cleared.
     useEffect(() => {
         if (phase !== 'incoming' && phase !== 'outgoing') return;
         const id = window.setInterval(reconcile, 10000);
         return () => window.clearInterval(id);
     }, [phase, channel, reconcile]);
 
-    // Decline / Accept / End: the server answers with an end push, but if the screen still shows
-    // the same ring shortly after, the server is asked directly rather than leaving it ringing.
     const settle = useCallback((ch: number | null, unlessActive = false) => {
         window.setTimeout(() => {
             const s = useCallStore.getState();
