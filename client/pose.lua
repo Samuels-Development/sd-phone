@@ -303,6 +303,14 @@ local function propTransform(wide, open, fold)
     return off, rot
 end
 
+---Reports, once per model, the fold models that were not streamed when the plain phone was held.
+---@param names string[] fold models that were tried
+local function warnMissingFold(names)
+    for i = 1, #names do warnedFold[joaat(names[i])] = true end
+    print(('^3[sd-phone]^0 fold prop %s is not streamed, so the plain phone is held instead. Update sd-phone-props to get the foldable models.')
+        :format(table.concat(names, ', ')))
+end
+
 ---Creates a colour-matched local phone prop, disables its collision, and rigidly welds it to the
 ---ped's hand bone.
 ---
@@ -320,6 +328,7 @@ end
 ---@param fold boolean|nil whether the phone is a foldable
 ---@return integer? prop the welded prop entity, or nil if no candidate model would stream
 function pose.createProp(ped, frame, wide, open, case, style, fold)
+    local missingFold = {}
     for _, candidate in ipairs(propCandidates(frame, open, cases.stem(style), style and style.look, fold)) do
         local model = joaat(candidate.name)
         if loadModel(model, 1000) then
@@ -332,12 +341,11 @@ function pose.createProp(ped, frame, wide, open, case, style, fold)
                 off.x, off.y, off.z, rot.x, rot.y, rot.z, false, false, false, false, 2, true)
             SetModelAsNoLongerNeeded(model)
             cases.dress(obj, candidate.fold and (open and 'open' or 'shut') or 'plain', case, style, candidate.look)
+            if not candidate.fold and #missingFold > 0 then warnMissingFold(missingFold) end
             return obj
         end
         if candidate.fold and unavailableModels[model] and not warnedFold[model] then
-            warnedFold[model] = true
-            print(('^3[sd-phone]^0 fold prop %s is not streamed, so the plain phone is held instead. Update sd-phone-props to get the foldable models.')
-                :format(candidate.name))
+            missingFold[#missingFold + 1] = candidate.name
         end
     end
     return nil
