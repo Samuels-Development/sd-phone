@@ -30,7 +30,8 @@ interface CallState {
     outgoing:  (d: CallInfo) => void;
     connected: (d: { channel: number }) => void;
     roster:    (d: Roster) => void;
-    ended:     () => void;
+    ended:     (channel?: number | null) => void;
+    endsCurrent: (channel?: number | null) => boolean;
     setMinimised: (v: boolean) => void;
     hydrate:   (cur: CurrentCall) => void;
     reconcile: (cur: CurrentCall | null) => void;
@@ -50,7 +51,11 @@ export const useCallStore = create<CallState>((set, get) => ({
     connected: (d) => { if (get().channel === d.channel) set({ phase: 'active', startedAt: Date.now() }); },
     roster:    (d) => set({ others: d.others ?? [], pending: d.pending ?? null }),
     setMinimised: (v) => { set({ minimised: v }); if (isFiveM) void fetchNui('sd-phone:call:minimised', { on: v }); },
-    ended:     () => set({ ...RESET }),
+    endsCurrent: (channel) => {
+        const cur = get().channel;
+        return channel == null || cur == null || cur === channel;
+    },
+    ended:     (channel) => { if (get().endsCurrent(channel)) set({ ...RESET }); },
     hydrate:   (cur) => set({
         phase:     cur.phase,
         channel:   cur.channel,
@@ -69,7 +74,8 @@ subscribeNui('sd-phone:call:outgoing',  d => useCallStore.getState().outgoing(d)
 subscribeNui('sd-phone:call:connected', d => useCallStore.getState().connected(d));
 subscribeNui('sd-phone:call:ended',     (d) => {
     const s = useCallStore.getState();
-    s.ended();
+    if (!s.endsCurrent(d?.channel)) return;
+    s.ended(d?.channel);
     if (d?.voicemail?.number) s.offerVoicemail(d.voicemail);
 });
 subscribeNui('sd-phone:call:roster',    d => useCallStore.getState().roster(d ?? {}));

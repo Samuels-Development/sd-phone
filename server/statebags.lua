@@ -195,6 +195,30 @@ local function releaseUnlisted(call)
     end
 end
 
+---@type integer Milliseconds between checks that a phone published as ringing still has a call.
+local RING_WATCH_MS <const> = 30000
+
+---Last line of defence for the audible ring and the call keys: they are cleared by the calls
+---module's lifecycle events, and a teardown that never fired one left a phone ringing out loud for
+---every bystander, and its owner marked in a call, until the player disconnected. Every so often a
+---phone still published as ringing is checked against the calls module and released once it is no
+---longer on any call or ring.
+---@param src number
+local function watchRinging(src)
+    SetTimeout(RING_WATCH_MS, function()
+        local mine = published[src]
+        if not (mine and mine.phoneRinging) then return end
+        local okBusy, busy = pcall(function() return require('server.calls.actions').isBusy(src) end)
+        if okBusy and not busy then
+            for _, set in pairs(rung) do set[src] = nil end
+            putCall(src, nil)
+            put(src, 'phoneRinging', nil)
+            return
+        end
+        watchRinging(src)
+    end)
+end
+
 ---Publishes the tone each ringing party's phone should be heard playing by players standing near
 ---them, and clears the key once the call stops ringing. The caller is never included: they hear
 ---ringback in their ear, and their own handset makes no sound for anyone to overhear.
@@ -223,7 +247,10 @@ local function applyAudibleRing(call, ringing)
                         tone = callring.playableTone(settings.getTones(cid).ringtone)
                     end
                 end
-                if stillRinging(src) then put(src, 'phoneRinging', tone) end
+                if stillRinging(src) then
+                    put(src, 'phoneRinging', tone)
+                    if tone then watchRinging(src) end
+                end
             end
         else
             put(src, 'phoneRinging', nil)

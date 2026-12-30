@@ -7,7 +7,7 @@ import { resolveWallpaper } from '@/shell/wallpapers';
 import { useNuiEvent } from '@/hooks/useNuiEvent';
 import { fetchNui } from '@/core/nui';
 import { useContacts } from '@/stores/contactsStore';
-import { acceptCall, addToCall, declineCall, getCurrentCall, hangupCall } from './callsApi';
+import { acceptCall, addToCall, declineCall, fetchCurrentCall, hangupCall } from './callsApi';
 import { useMaskedPhone } from '@/stores/themeStore';
 import { playDtmf } from './keypad/dtmf';
 import { Dialpad } from './keypad/Dialpad';
@@ -136,8 +136,10 @@ export function CallLayer({ wallpaper }: { wallpaper?: string }) {
         useCallStore.getState().connected(data);
     }, []));
 
-    useNuiEvent('sd-phone:call:ended', useCallback(() => {
-        useCallStore.getState().ended();
+    useNuiEvent('sd-phone:call:ended', useCallback((data) => {
+        const store = useCallStore.getState();
+        if (!store.endsCurrent(data?.channel)) return;
+        store.ended(data?.channel);
         resetControls();
     }, [resetControls]));
 
@@ -170,15 +172,32 @@ export function CallLayer({ wallpaper }: { wallpaper?: string }) {
 
     const reconcile = useCallback(() => {
         const before = useCallStore.getState().channel;
-        void getCurrentCall().then(cur => {
+        void fetchCurrentCall().then(({ ok, call }) => {
+            if (!ok) return;
             if (useCallStore.getState().channel !== before) return;
-            useCallStore.getState().reconcile(cur);
+            if (!call && before !== null) resetControls();
+            useCallStore.getState().reconcile(call);
         }).catch(() => {});
-    }, []);
+    }, [resetControls]);
 
     useEffect(reconcile, [reconcile]);
 
     useNuiEvent('sd-phone:open', reconcile);
+
+    useEffect(() => {
+        if (phase !== 'incoming' && phase !== 'outgoing') return;
+        const id = window.setInterval(reconcile, 10000);
+        return () => window.clearInterval(id);
+    }, [phase, channel, reconcile]);
+
+    const settle = useCallback((ch: number | null, unlessActive = false) => {
+        window.setTimeout(() => {
+            const s = useCallStore.getState();
+            if (s.channel !== ch) return;
+            if (unlessActive && s.phase === 'active') return;
+            reconcile();
+        }, 1500);
+    }, [reconcile]);
 
     useEffect(() => {
         if (phase !== 'active') return;
@@ -292,7 +311,7 @@ export function CallLayer({ wallpaper }: { wallpaper?: string }) {
                             label={t('phone.decline','Decline')}
                             tone="red"
                             icon={<Phone className="h-[30px] w-[30px] rotate-[135deg]" fill="currentColor" strokeWidth={0} />}
-                            onClick={() => void declineCall(channel!)}
+                            onClick={() => { void declineCall(channel!).finally(() => settle(channel)); }}
                         />
                         <RoundAction
                             label={t('phone.accept','Accept')}
@@ -300,7 +319,7 @@ export function CallLayer({ wallpaper }: { wallpaper?: string }) {
                             icon={isVideo
                                 ? <Video className="h-[30px] w-[30px]" fill="currentColor" strokeWidth={0} />
                                 : <Phone className="h-[30px] w-[30px]" fill="currentColor" strokeWidth={0} />}
-                            onClick={() => void acceptCall(channel!)}
+                            onClick={() => { void acceptCall(channel!).finally(() => settle(channel, true)); }}
                         />
                     </div>
                 ) : (
@@ -383,7 +402,7 @@ export function CallLayer({ wallpaper }: { wallpaper?: string }) {
                             <button
                                 type="button"
                                 aria-label={t('phone.endCall','End call')}
-                                onClick={() => void hangupCall(channel!)}
+                                onClick={() => { void hangupCall(channel!).finally(() => settle(channel)); }}
                                 className="flex h-[80px] w-[80px] items-center justify-center rounded-full bg-ios-red shadow-[0_6px_24px_rgba(255,59,48,0.45)] active:opacity-80"
                             >
                                 <Phone className="h-[33px] w-[33px] rotate-[135deg] text-white" fill="currentColor" strokeWidth={0} />

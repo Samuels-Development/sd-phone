@@ -146,7 +146,7 @@ end
 ---@param src number
 ---@return boolean
 function actions.isBusy(src)
-    return (sessionForSource(src) or ringForSource(src) or boothRingForSource(src)) ~= nil
+    return (sessionForSource(src) or ringForSource(src) or boothRingForSource(src) or devRings[src]) ~= nil
 end
 
 ---@type number Metres from a booth that its ring is sent to. The client discards a ring further
@@ -200,7 +200,8 @@ end
 ---@return string|nil
 local function contactNameFor(citizenid, numberDigits)
     if not citizenid then return nil end
-    local rows = contacts.listContacts(citizenid)
+    local okRows, rows = pcall(contacts.listContacts, citizenid)
+    if not okRows or type(rows) ~= 'table' then return nil end
     for i = 1, #rows do
         if digits(rows[i].phone) == numberDigits then return rows[i].name end
     end
@@ -339,14 +340,23 @@ end
 ---@param direction string
 ---@param duration number
 local function logCall(citizenid, number, name, direction, duration)
-    contacts.insertCall(contacts.newId(), citizenid, {
-        number    = number,
-        name      = name,
-        direction = direction,
-        duration  = duration,
-        calledAt  = os.time(),
-    })
-    contacts.pruneCalls(citizenid, config.Contacts.MaxRecents)
+    local okLog, err = pcall(function()
+        contacts.insertCall(contacts.newId(), citizenid, {
+            number    = number,
+            name      = name,
+            direction = direction,
+            duration  = duration,
+            calledAt  = os.time(),
+        })
+        contacts.pruneCalls(citizenid, config.Contacts.MaxRecents)
+    end)
+    if not okLog then print(('^1[sd-phone]^0 could not log a call for %s: %s'):format(tostring(citizenid), tostring(err))) end
+end
+
+---Pushes the missed-call badge without letting a failure there break the call flow around it.
+---@param src number
+local function pushPhoneBadge(src)
+    pcall(badges.pushApp, src, 'phone')
 end
 
 ---Reshapes one stored call party for a first-party lifecycle event payload: src/cid become
@@ -452,40 +462,28 @@ local function endCall(channel, reason, endedBy)
 
     local answered = s.state == 'active'
     local duration = (answered and s.startedAt) and (os.time() - s.startedAt) or 0
+    local now = os.time()
 
-    -- Merged third parties are torn down first and on their own terms: they joined partway
-    -- through, so their recents row is timed from when THEY answered rather than the call's own
-    -- start, and their leg leaves the primary two logged exactly as a 1:1 call always was.
     if s.merged then
-        for msrc, m in pairs(s.merged) do
+        for msrc in pairs(s.merged) do
             setVoice(msrc, 0)
             speakerOn[msrc] = nil
             voice.setPhoneSpeaker(msrc, false)
-            voice.setPhoneSpeaker(msrc, false)
             TriggerClientEvent('sd-phone:client:call:ended', msrc, { channel = channel, reason = reason })
-            logCall(m.cid, m.addedNumber or s.caller.number, m.addedName or s.caller.name,
-                    'incoming', m.joinedAt and (os.time() - m.joinedAt) or 0)
         end
     end
-
     -- A third party still ringing when the call dies never joined, so it is a missed call for
     -- them and nothing at all for the conference.
     if s.pending then
         TriggerClientEvent('sd-phone:client:call:ended', s.pending.src, { channel = channel, reason = reason })
-        badges.pushApp(s.pending.src, 'phone')
     end
+    TriggerClientEvent('sd-phone:client:call:ended', s.callee.src, { channel = channel, reason = reason })
 
-    -- The booth side of a payphone call logs nothing; withheld numbers leave no trace anywhere.
-    if s.payphoneSide ~= 'caller' then
-        logCall(s.caller.cid, s.callee.number, s.callee.name, 'outgoing', duration)
-    end
-    if s.payphoneSide ~= 'callee' and s.caller.number ~= '' then
-        local shown = callerShownTo(s)
-        logCall(s.callee.cid, shown.number, shown.name, answered and 'incoming' or 'missed', duration)
-    end
-
-    -- Only the missed-call count can have moved, and a full snapshot is seven store reads.
-    if not answered then badges.pushApp(s.callee.src, 'phone') end
+    local call = eventCall(s)
+    call.answered = answered
+    call.duration = duration
+    call.reason   = reason
+    TriggerEvent('sd-phone:server:call:ended', call, endedBy)
 
     -- A call the callee never picked up is the one the caller may leave a message on. The offer
     -- rides the caller's teardown rather than being worked out on the phone, because only the
@@ -497,17 +495,27 @@ local function endCall(channel, reason, endedBy)
         and s.callee.number ~= ''
         and { number = s.callee.number, name = contactNameFor(s.caller.cid, s.callee.number) }
         or nil
-    if mailbox then voicemailOffers.record(s.caller.cid, s.callee.number) end
+    if mailbox then pcall(voicemailOffers.record, s.caller.cid, s.callee.number) end
 
     TriggerClientEvent('sd-phone:client:call:ended', s.caller.src, { channel = channel, reason = reason, voicemail = mailbox })
-    TriggerClientEvent('sd-phone:client:call:ended', s.callee.src, { channel = channel, reason = reason })
 
-    -- Server-local lifecycle event: the call ended.
-    local call = eventCall(s)
-    call.answered = answered
-    call.duration = duration
-    call.reason   = reason
-    TriggerEvent('sd-phone:server:call:ended', call, endedBy)
+    if s.merged then
+        for _, m in pairs(s.merged) do
+            logCall(m.cid, m.addedNumber or s.caller.number, m.addedName or s.caller.name,
+                    'incoming', m.joinedAt and (now - m.joinedAt) or 0)
+        end
+    end
+    if s.pending then pushPhoneBadge(s.pending.src) end
+
+    if s.payphoneSide ~= 'caller' then
+        logCall(s.caller.cid, s.callee.number, s.callee.name, 'outgoing', duration)
+    end
+    if s.payphoneSide ~= 'callee' and s.caller.number ~= '' then
+        local shown = callerShownTo(s)
+        logCall(s.callee.cid, shown.number, shown.name, answered and 'incoming' or 'missed', duration)
+    end
+
+    if not answered then pushPhoneBadge(s.callee.src) end
 end
 
 actions.endCall = endCall
@@ -542,15 +550,15 @@ local function expireGroupRing(ring)
             TriggerClientEvent('sd-phone:client:call:ended', tsrc, { channel = ring.channel, reason = 'no-answer' })
         end
         TriggerClientEvent('sd-phone:client:call:ended', ring.caller.src, { channel = ring.channel, reason = 'no-answer' })
-        logCall(ring.caller.cid, ring.display.number ~= '' and ring.display.number or ring.display.name,
-                ring.display.name, 'outgoing', 0)
 
-        -- Server-local lifecycle event: the group ring ended unanswered.
         local call = eventRing(ring)
         call.answered = false
         call.duration = 0
         call.reason   = 'no-answer'
         TriggerEvent('sd-phone:server:call:ended', call)
+
+        logCall(ring.caller.cid, ring.display.number ~= '' and ring.display.number or ring.display.name,
+                ring.display.name, 'outgoing', 0)
     end)
 end
 
@@ -737,10 +745,7 @@ function actions.dial(source, payload)
     if settings.isDnd(targetCid) then return unavailable('calls.unavailable', 'Unavailable') end
     if not service.allows(targetSrc, 'call') then return unavailable('calls.numberCurrentlyUnavailable', 'This number is currently unavailable') end
     if contacts.isBlocked(targetCid, digits(myNumber)) then return unavailable('calls.numberCurrentlyUnavailable', 'This number is currently unavailable') end
-    if sessionForSource(targetSrc) or ringForSource(targetSrc) then return unavailable('calls.lineBusy', 'Line busy') end
-
-    local channel = nextChannel
-    nextChannel = nextChannel + 1
+    if sessionForSource(targetSrc) or ringForSource(targetSrc) or boothRingForSource(targetSrc) then return unavailable('calls.lineBusy', 'Line busy') end
 
     -- A video call is a call placed AS a video call, not one upgraded partway through: the callee
     -- is told at ring time so their phone can present it as a video call, and answering opens the
@@ -748,6 +753,17 @@ function actions.dial(source, payload)
     local wantsVideo = payload.video == true
 
     local withheld = not settings.getCallerId(cid)
+    local myDigits = digits(myNumber)
+
+    local outgoingName = contactNameFor(cid, dialed)
+    local incomingName = withheld and '' or contactNameFor(targetCid, myDigits)
+
+    if sessionForSource(source) or ringForSource(source) or boothRingForSource(source) then return fail('calls.alreadyCall', 'You are already on a call') end
+    if not GetPlayerName(targetSrc) then return unavailable('calls.numberCurrentlyUnavailable', 'This number is currently unavailable') end
+    if sessionForSource(targetSrc) or ringForSource(targetSrc) or boothRingForSource(targetSrc) then return unavailable('calls.lineBusy', 'Line busy') end
+
+    local channel = nextChannel
+    nextChannel = nextChannel + 1
 
     sessions[channel] = {
         channel   = channel,
@@ -755,26 +771,27 @@ function actions.dial(source, payload)
         startedAt = nil,
         video     = wantsVideo,
         withheld  = withheld,
-        caller    = { src = source,    cid = cid,       name = player.getName(source),    number = digits(myNumber) },
+        caller    = { src = source,    cid = cid,       name = player.getName(source),    number = myDigits },
         callee    = { src = targetSrc, cid = targetCid, name = player.getName(targetSrc), number = dialed },
     }
 
     TriggerClientEvent('sd-phone:client:call:outgoing', source, {
         channel = channel,
-        name    = contactNameFor(cid, dialed),
+        name    = outgoingName,
         number  = dialed,
         video   = wantsVideo,
     })
     TriggerClientEvent('sd-phone:client:call:incoming', targetSrc, {
         channel  = channel,
-        name     = withheld and '' or contactNameFor(targetCid, sessions[channel].caller.number),
-        number   = withheld and '' or sessions[channel].caller.number,
+        name     = incomingName,
+        number   = withheld and '' or myDigits,
         video    = wantsVideo,
     })
 
     -- Server-local lifecycle event: a 1:1 call started ringing.
-    TriggerEvent('sd-phone:server:call:started', eventCall(sessions[channel]))
-    expireSession(sessions[channel])
+    local session = sessions[channel]
+    expireSession(session)
+    TriggerEvent('sd-phone:server:call:started', eventCall(session))
 
     return ok({ channel = channel })
 end
@@ -829,10 +846,10 @@ local function expireInvite(s, invite)
         if sessions[s.channel] ~= s or s.pending ~= invite then return end
         s.pending = nil
         TriggerClientEvent('sd-phone:client:call:ended', invite.src, { channel = s.channel, reason = 'no-answer' })
+        pushRoster(s)
         local shownCaller = callerShownTo(s)
         logCall(invite.cid, shownCaller.number, shownCaller.name, 'missed', 0)
-        badges.pushApp(invite.src, 'phone')
-        pushRoster(s)
+        pushPhoneBadge(invite.src)
     end)
 end
 
@@ -889,6 +906,13 @@ function actions.addCall(source, payload)
     if contacts.isBlocked(targetCid, myNumber) then return fail('calls.numberCurrentlyUnavailable', 'This number is currently unavailable') end
     if sessionForSource(targetSrc) or ringForSource(targetSrc) or boothRingForSource(targetSrc) then return fail('calls.lineBusy', 'Line busy') end
 
+    local incomingName = contactNameFor(targetCid, myNumber)
+    if sessions[channel] ~= s or s.state ~= 'active' or not isMember(s, source) then return fail('calls.notCall', 'You are not on a call') end
+    if s.pending then return fail('calls.alreadyAddingSomeone', 'Already adding someone') end
+    if #membersOf(s) >= MAX_CONFERENCE then return fail('calls.callFull', 'This call is full') end
+    if not GetPlayerName(targetSrc) then return fail('calls.numberCurrentlyUnavailable', 'This number is currently unavailable') end
+    if sessionForSource(targetSrc) or ringForSource(targetSrc) or boothRingForSource(targetSrc) then return fail('calls.lineBusy', 'Line busy') end
+
     s.pending = {
         src    = targetSrc,
         cid    = targetCid,
@@ -899,11 +923,11 @@ function actions.addCall(source, payload)
 
     TriggerClientEvent('sd-phone:client:call:incoming', targetSrc, {
         channel = channel,
-        name    = contactNameFor(targetCid, myNumber),
+        name    = incomingName,
         number  = myNumber,
     })
-    pushRoster(s)
     expireInvite(s, s.pending)
+    pushRoster(s)
 
     return ok({ channel = channel })
 end
@@ -941,7 +965,12 @@ function actions.dialPayphone(source, payload)
     if settings.isDnd(targetCid) then return fail('calls.unavailable', 'Unavailable') end
     if not service.allows(targetSrc, 'call') then return fail('calls.numberCurrentlyUnavailable', 'This number is currently unavailable') end
     if callerNumber ~= '' and contacts.isBlocked(targetCid, callerNumber) then return fail('calls.numberCurrentlyUnavailable', 'This number is currently unavailable') end
-    if sessionForSource(targetSrc) or ringForSource(targetSrc) then return fail('calls.lineBusy', 'Line busy') end
+    if sessionForSource(targetSrc) or ringForSource(targetSrc) or boothRingForSource(targetSrc) then return fail('calls.lineBusy', 'Line busy') end
+
+    local incomingName = (callerNumber ~= '' and contactNameFor(targetCid, callerNumber)) or callerName
+    if sessionForSource(source) or ringForSource(source) or boothRingForSource(source) then return fail('calls.alreadyCall', 'You are already on a call') end
+    if not GetPlayerName(targetSrc) then return fail('calls.numberCurrentlyUnavailable', 'This number is currently unavailable') end
+    if sessionForSource(targetSrc) or ringForSource(targetSrc) or boothRingForSource(targetSrc) then return fail('calls.lineBusy', 'Line busy') end
 
     local channel = nextChannel
     nextChannel = nextChannel + 1
@@ -958,12 +987,13 @@ function actions.dialPayphone(source, payload)
     TriggerClientEvent('sd-phone:client:payphone:outgoing', source, { channel = channel, number = dialed })
     TriggerClientEvent('sd-phone:client:call:incoming', targetSrc, {
         channel = channel,
-        name    = (callerNumber ~= '' and contactNameFor(targetCid, callerNumber)) or callerName,
+        name    = incomingName,
         number  = callerNumber,
     })
 
-    TriggerEvent('sd-phone:server:call:started', eventCall(sessions[channel]))
-    expireSession(sessions[channel])
+    local session = sessions[channel]
+    expireSession(session)
+    TriggerEvent('sd-phone:server:call:started', eventCall(session))
 
     return ok({ channel = channel })
 end
@@ -1039,6 +1069,17 @@ function actions.callGroup(source, targets, displayName, displayNumber)
     end
     if next(ringTargets) == nil then return fail('calls.noOneAvailableRightNow', 'No one is available right now') end
 
+    local names = {}
+    for tsrc, t in pairs(ringTargets) do names[tsrc] = contactNameFor(t.cid, myNumber) end
+
+    if sessionForSource(source) or ringForSource(source) or boothRingForSource(source) then return fail('calls.alreadyCall', 'You are already on a call') end
+    for tsrc in pairs(ringTargets) do
+        if not GetPlayerName(tsrc) or sessionForSource(tsrc) or ringForSource(tsrc) or boothRingForSource(tsrc) then
+            ringTargets[tsrc] = nil
+        end
+    end
+    if next(ringTargets) == nil then return fail('calls.noOneAvailableRightNow', 'No one is available right now') end
+
     local channel = nextChannel
     nextChannel = nextChannel + 1
     groupRings[channel] = {
@@ -1051,17 +1092,18 @@ function actions.callGroup(source, targets, displayName, displayNumber)
     TriggerClientEvent('sd-phone:client:call:outgoing', source, {
         channel = channel, name = displayName, number = digits(displayNumber),
     })
-    for tsrc, t in pairs(ringTargets) do
+    for tsrc in pairs(ringTargets) do
         TriggerClientEvent('sd-phone:client:call:incoming', tsrc, {
             channel = channel,
-            name    = contactNameFor(t.cid, myNumber),
+            name    = names[tsrc],
             number  = myNumber,
         })
     end
 
     -- Server-local lifecycle event: a company/group ring started.
-    TriggerEvent('sd-phone:server:call:started', eventRing(groupRings[channel]))
-    expireGroupRing(groupRings[channel])
+    local ring = groupRings[channel]
+    expireGroupRing(ring)
+    TriggerEvent('sd-phone:server:call:started', eventRing(ring))
 
     return ok({ channel = channel })
 end
@@ -1089,7 +1131,12 @@ function actions.accept(source, payload)
     local ring = channel and groupRings[channel]
     if ring then
         local t = ring.targets[source]
-        if not t then return fail('calls.callNoLongerActive', 'Call no longer active') end
+        if not t then
+            if ring.caller.src ~= source then
+                TriggerClientEvent('sd-phone:client:call:ended', source, { channel = channel, reason = 'answered' })
+            end
+            return fail('calls.callNoLongerActive', 'Call no longer active')
+        end
         groupRings[channel] = nil
         for other in pairs(ring.targets) do
             if other ~= source then
@@ -1121,7 +1168,12 @@ function actions.accept(source, payload)
     end
 
     local s = channel and sessions[channel]
-    if not s then return fail('calls.callNoLongerActive', 'Call no longer active') end
+    if not s then
+        if channel then
+            TriggerClientEvent('sd-phone:client:call:ended', source, { channel = channel, reason = 'hangup' })
+        end
+        return fail('calls.callNoLongerActive', 'Call no longer active')
+    end
 
     -- Conference join: the call is already up and this is the third party being added to it, so
     -- there is no state change to make - they simply come onto the channel everyone else is on.
@@ -1156,7 +1208,12 @@ function actions.accept(source, payload)
         return ok({ channel = channel })
     end
 
-    if s.callee.src ~= source then return fail('calls.notCall2', 'Not your call') end
+    if s.callee.src ~= source then
+        if not isMember(s, source) then
+            TriggerClientEvent('sd-phone:client:call:ended', source, { channel = channel, reason = 'hangup' })
+        end
+        return fail('calls.notCall2', 'Not your call')
+    end
     if s.state ~= 'ringing' then return fail('calls.callNotRinging', 'Call not ringing') end
 
     s.state = 'active'
@@ -1208,8 +1265,6 @@ function actions.decline(source, payload)
             if next(ring.targets) == nil then
                 groupRings[channel] = nil
                 TriggerClientEvent('sd-phone:client:call:ended', ring.caller.src, { channel = channel, reason = 'unavailable' })
-                logCall(ring.caller.cid, ring.display.number ~= '' and ring.display.number or ring.display.name,
-                        ring.display.name, 'outgoing', 0)
 
                 -- Server-local lifecycle event: the group ring ended unanswered.
                 local call = eventRing(ring)
@@ -1217,13 +1272,23 @@ function actions.decline(source, payload)
                 call.duration = 0
                 call.reason   = 'declined'
                 TriggerEvent('sd-phone:server:call:ended', call, source)
+
+                logCall(ring.caller.cid, ring.display.number ~= '' and ring.display.number or ring.display.name,
+                        ring.display.name, 'outgoing', 0)
             end
+        elseif ring.caller.src ~= source then
+            TriggerClientEvent('sd-phone:client:call:ended', source, { channel = channel, reason = 'declined' })
         end
         return ok()
     end
 
     local s = channel and sessions[channel]
-    if not s then return ok() end
+    if not s then
+        if channel then
+            TriggerClientEvent('sd-phone:client:call:ended', source, { channel = channel, reason = 'declined' })
+        end
+        return ok()
+    end
 
     -- A third party turning down a conference invite leaves the original call untouched: only
     -- the invite is cancelled, and the members are told so the "adding..." row clears.
@@ -1231,14 +1296,19 @@ function actions.decline(source, payload)
         local declined = s.pending
         s.pending = nil
         TriggerClientEvent('sd-phone:client:call:ended', source, { channel = channel, reason = 'declined' })
+        pushRoster(s)
         local shownCaller = callerShownTo(s)
         logCall(declined.cid, shownCaller.number, shownCaller.name, 'missed', 0)
-        badges.pushApp(source, 'phone')
-        pushRoster(s)
+        pushPhoneBadge(source)
         return ok()
     end
 
-    if s.callee.src ~= source then return fail('calls.notCall2', 'Not your call') end
+    if s.callee.src ~= source then
+        if not isMember(s, source) then
+            TriggerClientEvent('sd-phone:client:call:ended', source, { channel = channel, reason = 'declined' })
+        end
+        return fail('calls.notCall2', 'Not your call')
+    end
 
     endCall(channel, 'declined', source)
     return ok()
@@ -1261,13 +1331,14 @@ local function leaveConference(s, src, reason)
     setVoice(src, 0)
     dropSpeaker(src)
     TriggerClientEvent('sd-phone:client:call:ended', src, { channel = s.channel, reason = reason })
-    logCall(m.cid, m.addedNumber or s.caller.number, m.addedName or s.caller.name,
-            'incoming', m.joinedAt and (os.time() - m.joinedAt) or 0)
-    pushRoster(s)
+    local duration = m.joinedAt and (os.time() - m.joinedAt) or 0
 
     local call = eventCall(s)
     call.left = eventParty(m)
     TriggerEvent('sd-phone:server:call:left', call, src)
+
+    pushRoster(s)
+    logCall(m.cid, m.addedNumber or s.caller.number, m.addedName or s.caller.name, 'incoming', duration)
     return true
 end
 
@@ -1285,6 +1356,7 @@ function actions.hangup(source, payload)
     local fake = devFake[source]
     devFake[source] = nil
     if fake and channel == fake.channel then
+        TriggerClientEvent('sd-phone:client:call:ended', source, { channel = fake.channel, reason = 'hangup' })
         local call = devEvent(source, fake)
         call.answered, call.duration, call.reason = true, os.time() - fake.startedAt, 'hangup'
         TriggerEvent('sd-phone:server:call:ended', call, source)
@@ -1299,8 +1371,6 @@ function actions.hangup(source, payload)
                 TriggerClientEvent('sd-phone:client:call:ended', tsrc, { channel = channel, reason = 'hangup' })
             end
             TriggerClientEvent('sd-phone:client:call:ended', source, { channel = channel, reason = 'hangup' })
-            logCall(ring.caller.cid, ring.display.number ~= '' and ring.display.number or ring.display.name,
-                    ring.display.name, 'outgoing', 0)
 
             -- Server-local lifecycle event: the caller cancelled the ring.
             local call = eventRing(ring)
@@ -1308,6 +1378,9 @@ function actions.hangup(source, payload)
             call.duration = 0
             call.reason   = 'hangup'
             TriggerEvent('sd-phone:server:call:ended', call, source)
+
+            logCall(ring.caller.cid, ring.display.number ~= '' and ring.display.number or ring.display.name,
+                    ring.display.name, 'outgoing', 0)
         elseif ring.targets[source] then
             return actions.decline(source, payload)
         end
@@ -1350,7 +1423,7 @@ function actions.hangup(source, payload)
 end
 
 ---Reports the caller's live call (or pending group ring) from their own perspective, or nil.
----Read-only and scoped to src's own session.
+---Read-only and scoped to src's own session. A withheld caller stays withheld here too.
 ---@param source number
 ---@return table
 function actions.current(source)
@@ -1365,6 +1438,11 @@ function actions.current(source)
             return ok({ channel = rchannel, phase = 'incoming',
                         number = ring.caller.number,
                         name   = contactNameFor(player.getIdentifier(source), ring.caller.number), elapsed = 0 })
+        end
+        local bchannel, bring = boothRingForSource(source)
+        if bring then
+            return ok({ channel = bchannel, phase = 'outgoing', number = bring.boothNumber,
+                        name = contactNameFor(player.getIdentifier(source), bring.boothNumber), elapsed = 0 })
         end
         -- /fakecall and /fakering have no session or ring behind them, so without this a reconcile
         -- would answer "no call" and wipe the panel the moment the phone is closed and reopened.
@@ -1402,7 +1480,9 @@ function actions.current(source)
     local merged   = s.merged and s.merged[source]
     -- A merged third party has no opposite leg of their own, so they are titled by whoever's call
     -- they joined - the same party their ring named.
-    local peer = merged and s.caller or (meCaller and s.callee or s.caller)
+    local peer = (merged or not meCaller) and callerShownTo(s) or s.callee
+    local peerName = peer.number ~= '' and contactNameFor(cid, peer.number) or nil
+    if not peerName and not meCaller and s.payphoneSide == 'caller' then peerName = s.caller.name end
     local phase = s.state == 'active' and 'active' or (meCaller and 'outgoing' or 'incoming')
     local elapsed = (s.state == 'active' and s.startedAt) and (os.time() - s.startedAt) or 0
 
@@ -1419,7 +1499,7 @@ function actions.current(source)
         channel = channel,
         phase   = phase,
         number  = peer.number,
-        name    = contactNameFor(cid, peer.number),
+        name    = peerName,
         elapsed = elapsed,
         video   = s.video == true,
         others  = others,

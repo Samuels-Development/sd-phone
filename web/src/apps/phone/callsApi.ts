@@ -1,5 +1,5 @@
 import { fetchNui, isFiveM } from '@/core/nui';
-import { apiCall, apiData } from '@/core/api';
+import { apiCall } from '@/core/api';
 
 export interface DialResult {
     success:      boolean;
@@ -82,7 +82,12 @@ export async function addToCall(number: string): Promise<DialResult> {
     return { success: res.success, message: res.message, channel: res.data?.channel };
 }
 
-export async function getCurrentCall(): Promise<CurrentCall | null> {
-    if (!isFiveM) return null;
-    return await apiData<CurrentCall | null>('sd-phone:call:current');
+export async function fetchCurrentCall(): Promise<{ ok: boolean; call: CurrentCall | null }> {
+    if (!isFiveM) return { ok: false, call: null };
+    try {
+        const res = await apiCall<CurrentCall | null>('sd-phone:call:current');
+        return { ok: res.success === true, call: res.success ? (res.data ?? null) : null };
+    } catch {
+        return { ok: false, call: null };
+    }
 }

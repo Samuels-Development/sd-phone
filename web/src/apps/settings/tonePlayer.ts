@@ -28,8 +28,8 @@ function loadYtApi(): Promise<void> {
 }
 
 interface YtChannel {
-    play: (vid: string, vol: number, loop: boolean, onEnded?: () => void) => void;
-    stop: () => void;
+    play: (vid: string, vol: number, loop: boolean, onEnded?: () => void) => number;
+    stop: (token?: number) => void;
     warm: () => void;
 }
 
@@ -82,8 +82,10 @@ function createYtChannel(): YtChannel {
                     player.playVideo();
                 } catch {}
             });
+            return mine;
         },
-        stop() {
+        stop(token) {
+            if (token !== undefined && token !== gen) return;
             gen++;
             loop = false;
             onEnded = null;
@@ -99,7 +101,7 @@ export function warmYouTube(): void { ringChannel.warm(); notifChannel.warm(); }
 
 let oneShot: HTMLAudioElement | null = null;
 let preview: HTMLAudioElement | null = null;
-let previewIsYt = false;
+let previewYtToken: number | null = null;
 
 export function playOnce(url: string, vol = 1): void {
     if (!url) return;
@@ -119,8 +121,11 @@ export function startPreview(url: string, vol = 1, onEnded?: () => void): void {
     if (!url) return;
     const vid = youtubeId(url);
     if (vid) {
-        previewIsYt = true;
-        ringChannel.play(vid, vol, false, () => { previewIsYt = false; onEnded?.(); });
+        const token = ringChannel.play(vid, vol, false, () => {
+            if (previewYtToken === token) previewYtToken = null;
+            onEnded?.();
+        });
+        previewYtToken = token;
         return;
     }
     try {
@@ -135,7 +140,7 @@ export function startPreview(url: string, vol = 1, onEnded?: () => void): void {
 }
 
 export function stopPreview(): void {
-    if (previewIsYt) { previewIsYt = false; ringChannel.stop(); return; }
+    if (previewYtToken !== null) { const token = previewYtToken; previewYtToken = null; ringChannel.stop(token); return; }
     if (!preview) return;
     try { preview.pause(); preview.currentTime = 0; } catch {}
     preview = null;
@@ -145,8 +150,8 @@ export function startRingtone(url: string, vol = 1): () => void {
     if (!url) return () => {};
     const vid = youtubeId(url);
     if (vid) {
-        ringChannel.play(vid, vol, true);
-        return () => ringChannel.stop();
+        const token = ringChannel.play(vid, vol, true);
+        return () => ringChannel.stop(token);
     }
     let a: HTMLAudioElement | null = null;
     try {
