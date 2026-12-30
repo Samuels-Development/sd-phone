@@ -186,9 +186,26 @@ end)
 -- Installed after client.companion (main.lua requires this module right after it), so these wrap
 -- the companion's own shadows.
 local nextSend = SendNUIMessage
+
+---@type string[] Pages of their own over the whole monitor. They close themselves in the NUI frame without a
+---push, so a copy opened in the DUI would stay on the phone's screen for good.
+local FRAME_ONLY <const> = { 'sd-phone:casestore:', 'sd-phone:phonestore:', 'sd-phone:payphone:', 'sd-phone:admin:' }
+
+---@param data any
+---@return boolean
+local function isFrameOnly(data)
+    local action = type(data) == 'table' and data.action
+    if type(action) ~= 'string' then return false end
+    for i = 1, #FRAME_ONLY do
+        if action:sub(1, #FRAME_ONLY[i]) == FRAME_ONLY[i] then return true end
+    end
+    return false
+end
+
 ---Mirrors every push into the DUI; while a prop session owns the phone the NUI frame gets nothing,
 ---so it never opens behind the prop or plays a second ringtone.
 function SendNUIMessage(data)
+    if isFrameOnly(data) then return nextSend(data) end
     if not duiFailed then
         -- The open push only goes to the DUI when a session is up, so the DUI's phone is never
         -- "open" while the full-screen one is.
