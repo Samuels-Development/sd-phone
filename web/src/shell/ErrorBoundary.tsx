@@ -7,8 +7,6 @@ import { fetchNui, isFiveM } from '@/core/nui';
 interface Props { children: ReactNode }
 interface State { failed: boolean }
 
-// How many times the whole interface may restart itself within RESTART_WINDOW_MS before it gives
-// up and leaves the message up: an error the page hits on every mount must not loop forever.
 const MAX_RESTARTS = 3;
 const RESTART_WINDOW_MS = 60_000;
 const RESTART_DELAY_MS = 600;
@@ -24,12 +22,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
     componentDidCatch(error: Error, info: ErrorInfo) {
         console.error('[sd-phone] interface crashed:', error, info.componentStack);
-        // The page owns the close key while the phone is up, so a crashed page used to leave the
-        // player stuck with a cursor over nothing. The phone is closed from here, which gives the
-        // game its input back...
         if (isFiveM) void fetchNui('sd-phone:close').catch(() => {});
-        // ...and then the interface starts again, closed, so the next open works instead of
-        // needing a resource restart. Only a few times a minute, in case it crashes on every mount.
         const now = Date.now();
         this.restarts = this.restarts.filter(at => now - at < RESTART_WINDOW_MS);
         if (this.restarts.length >= MAX_RESTARTS) return;
@@ -72,11 +65,6 @@ export class ErrorBoundary extends Component<Props, State> {
 interface AppProps { children: ReactNode; resetKey: number; onClose: () => void }
 interface AppState { failed: boolean; resetKey: number }
 
-/**
- * One app's own boundary. An error inside an app used to take the entire phone down with it; now
- * that app alone shows an error with a way out, and the rest of the phone keeps working. Reopening
- * the app (a new resetKey) tries it again.
- */
 export class AppErrorBoundary extends Component<AppProps, AppState> {
     state: AppState = { failed: false, resetKey: this.props.resetKey };
 
@@ -84,7 +72,6 @@ export class AppErrorBoundary extends Component<AppProps, AppState> {
         return { failed: true };
     }
 
-    // A reopen (new resetKey) clears the error during render rather than in componentDidUpdate.
     static getDerivedStateFromProps(props: AppProps, state: AppState): Partial<AppState> | null {
         return props.resetKey !== state.resetKey ? { failed: false, resetKey: props.resetKey } : null;
     }

@@ -57,8 +57,6 @@ export async function fetchNui<TResp = unknown>(event: string, rawPayload?: unkn
         const text = await res.text();
         return (text ? JSON.parse(text) : {}) as TResp;
     } catch (err) {
-        // Named, so the unhandled-rejection log below says which callback failed rather than a
-        // bare "Failed to fetch" or JSON error with no hint where it came from.
         throw new Error(`fetchNui ${event} failed: ${err instanceof Error ? err.message : String(err)}`);
     }
 }

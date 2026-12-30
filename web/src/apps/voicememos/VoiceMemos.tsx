@@ -21,8 +21,6 @@ import { useDeeplinkTarget } from '@/shell/deeplink';
 import { ensureCustomTone, MAX_CUSTOM_TONES, useThemeStore } from '@/stores/themeStore';
 import type { ToneKind } from '@/apps/settings/tones';
 
-// A memo stops itself here. Uncapped, a recording left running grew past what the server accepts
-// (configs/voicememos.lua MaxAudioBytes, 12 MB) and was then lost whole at upload.
 const VOICE_MEMO_MAX_SECONDS = 300;
 
 function recorderMessage(code: RecorderError): string {
