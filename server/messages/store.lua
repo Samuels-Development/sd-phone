@@ -433,9 +433,6 @@ local drainingPending = {}
 ---@param number string target number digits
 ---@return { id: string, mid: string, sender: string, kind: string, body: string|nil, meta: string|nil, created_at: number }[]
 function store.takePending(number)
-    -- The select and the delete are two awaits, so two overlapping drains (a SIM inserted while
-    -- the load drain runs) both read the same rows and delivered each message twice. One drain
-    -- per number at a time; the overlapping one gets nothing and the first delivers it all.
     if not number or drainingPending[number] then return {} end
     drainingPending[number] = true
     local ok, rows = pcall(function()

@@ -690,16 +690,15 @@ end
 ---@param maxSaved integer
 ---@return boolean
 function store.addSavedEmail(citizenid, email, maxSaved)
-    -- Count then insert: serialized per character so two saves at once cannot both pass the cap.
     return util.withLock('mail:saved:' .. tostring(citizenid), function()
-    local count = tonumber(MySQL.scalar.await(
-        'SELECT COUNT(*) FROM phone_mail_saved_emails WHERE citizenid = ? AND declined = 0', { citizenid })) or 0
-    if count >= maxSaved then return false end
-    MySQL.insert.await([[
-        INSERT INTO phone_mail_saved_emails (citizenid, email, declined) VALUES (?, ?, 0)
-        ON DUPLICATE KEY UPDATE declined = 0
-    ]], { citizenid, email })
-    return true
+        local count = tonumber(MySQL.scalar.await(
+            'SELECT COUNT(*) FROM phone_mail_saved_emails WHERE citizenid = ? AND declined = 0', { citizenid })) or 0
+        if count >= maxSaved then return false end
+        MySQL.insert.await([[
+            INSERT INTO phone_mail_saved_emails (citizenid, email, declined) VALUES (?, ?, 0)
+            ON DUPLICATE KEY UPDATE declined = 0
+        ]], { citizenid, email })
+        return true
     end)
 end
 
@@ -749,11 +748,13 @@ function store.takePending(citizenid)
         'SELECT id, mail FROM phone_mail_pending WHERE citizenid = ? AND created_at >= ? ORDER BY id ASC',
         { citizenid, os.time() - PENDING_TTL })
     rows = okRead and rows or {}
-    if #rows == 0 then draining[citizenid] = nil return {} end
+    if #rows == 0 then
+        draining[citizenid] = nil
+        return {}
+    end
     local okDelete = pcall(MySQL.update.await, 'DELETE FROM phone_mail_pending WHERE citizenid = ? AND id <= ?',
         { citizenid, rows[#rows].id })
     draining[citizenid] = nil
-    -- Not delivered when the delete failed: they stay held for the next drain instead of doubling.
     if not okDelete then return {} end
 
     local out = {}

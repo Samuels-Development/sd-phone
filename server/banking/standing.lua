@@ -159,7 +159,7 @@ end
 ---@param src integer player server id
 ---@param payload table { number: string, name?: string, label: string, amount: number, interval: string, firstRun?: number }
 ---@return table result envelope { success, message?, data? }
-function standing.create(src, payload)
+local function createOrder(src, payload)
     local cid = player.getIdentifier(src)
     if not cid then return { success = false } end
     if SO.Enabled == false then return fail('banking.standingDisabled', 'Standing orders are turned off') end
@@ -197,6 +197,16 @@ function standing.create(src, payload)
     store.insertOrder(cid, number, name, fields.label, fields.amount, fields.interval,
         readFirstRun(payload.firstRun, now), now)
     return standing.list(src)
+end
+
+---Serialized per character with standing.update, so the two cannot pass the MaxActive count together.
+---@param src integer player server id
+---@param payload table see createOrder
+---@return table result envelope { success, message?, data? }
+function standing.create(src, payload)
+    local cid = player.getIdentifier(src)
+    if not cid then return { success = false } end
+    return util.withLock('standing:' .. cid, createOrder, src, payload)
 end
 
 ---Edits one of the caller's standing orders. Switching a paused order back on brings its next run
@@ -272,10 +282,6 @@ local function runOrder(row, src, now)
     local money    = actions.formatMoney(amount)
     local to       = (row.recipient_name ~= '' and row.recipient_name) or row.recipient
 
-    -- The payment goes out from whoever is on `src` at the moment of the debit, and the batch runs
-    -- order after order with database waits in between: a player who switched character meanwhile
-    -- would have the NEW character pay the old one's order. Checked before the claim, and again
-    -- after it with nothing yielding until the debit.
     if player.getIdentifier(src) ~= row.citizenid then return end
     local claimedNext = advance(due, interval, now)
     if not store.claimOrder(id, claimedNext, due) then return end

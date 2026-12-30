@@ -312,6 +312,7 @@ function actions.send(src, payload, opts)
         end
     end
 
+    if cidOf(src) ~= cid then return { success = false } end
     if not bank.removeMoney(src, amount, ('Transfer to %s'):format(number)) then
         return { success = false, messageKey = 'banking.couldNotTakeFromAccount', message = 'Could not take that from your account' }
     end
