@@ -12,7 +12,6 @@ export function isNearEnd(el: Element): boolean {
     return el.scrollHeight - el.scrollTop - el.clientHeight < NEAR_END;
 }
 
-/** Remembers where everything inside a deck host is scrolled to, for as long as the host is interactive. */
 export function trackHostScroll(host: HTMLElement): void {
     const seen = new Map<Element, Mark>();
     marks.set(host, seen);
@@ -23,8 +22,6 @@ export function trackHostScroll(host: HTMLElement): void {
     }, { capture: true, passive: true });
 }
 
-/** The browser resets every scroller inside a node that is moved in the DOM, so put them back after a move.
- *  A scroller marked `data-stick-end` that was at its end goes to the end, past anything added meanwhile. */
 export function restoreHostScroll(host: HTMLElement): void {
     const seen = marks.get(host);
     if (!seen) return;

@@ -13,7 +13,6 @@ export function useAutoScrollToEnd<T extends HTMLElement>(ref: RefObject<T | nul
         pinned.current = true;
     }, [ref, dep, enabled]);
 
-    // Pictures get their height after the scroll above, which left the view partway up the thread.
     useEffect(() => {
         const el = ref.current;
         if (!el) return;
