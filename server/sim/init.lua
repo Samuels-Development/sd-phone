@@ -275,11 +275,6 @@ local function usedSim(source, itemArg, invArg, slotArg)
     return slot, digits ~= '' and digits or nil
 end
 
--- Using a sim_card: metadata mode installs it into the first phone without service (consuming
--- the item); container mode reads the number back (installation is dragging it into the tray).
--- A blank card (spawned raw by any shop or script) self-activates with a fresh minted number.
--- Built-in-numbers mode has no SIM items at all, so the usable item never registers (config
--- gate, not state: registration happens at load, before the boot thread flips the flags).
 ---@type table<number, boolean> Per-source SIM install/eject in progress. Both paths read the
 ---inventory, yield on the database, then write it back: two of them overlapping (a double-tap on
 ---Eject, a SIM used twice in a row) acted on the same stale read and duplicated a card - the same
@@ -311,7 +306,11 @@ local function liveSimNumber(source, slot)
     return siminv.getSimNumber(source, { slot = slot, metadata = row.metadata or {} })
 end
 
----Using a sim_card, run under the source's SIM lock (see the registration below).
+---Using a sim_card: metadata mode installs it into the first phone without service (consuming
+---the item); container mode reads the number back (installation is dragging it into the tray).
+---A blank card (spawned raw by any shop or script) self-activates with a fresh minted number.
+---Built-in-numbers mode has no SIM items at all, so the usable item never registers (config
+---gate, not state: registration happens at load, before the boot thread flips the flags).
 ---@param source number
 local function useSimCard(source, itemArg, invArg, slotArg)
     local slot, number = usedSim(source, itemArg, invArg, slotArg)
@@ -364,8 +363,6 @@ local function useSimCard(source, itemArg, invArg, slotArg)
         end
     end
 
-    -- Minting yields: the phone picked above is read again, so a SIM that reached it meanwhile is
-    -- never overwritten (that consumed the first card and lost its number).
     if liveSimNumber(source, target.slot) then
         toast(source, 'Every phone you carry already has a SIM installed.', 'error')
         return
@@ -529,9 +526,6 @@ local function ejectSim(source)
     if not inv.canCarry(source, config.Sim.SimItem, 1) then
         return util.fail('sim.haveNoRoomSimCard', 'You have no room for the SIM card.')
     end
-    -- The session snapshot can be seconds old and the resolve above yields: the slot is read again
-    -- right before the write, so a card is only ever handed back for a SIM still in the phone.
-    -- Clearing an already-empty slot "succeeded" and gave out a second card with the same number.
     if liveSimNumber(source, s.active.slot) ~= simNumber then
         session.push(source)
         return util.fail('sim.noSimCardInstalled', 'No SIM card is installed.')

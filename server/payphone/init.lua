@@ -144,8 +144,6 @@ lib.callback.register('sd-phone:server:payphone:insertCoin', function(src, paylo
     local location = locationKey(payload.location)
     if not location or not nearLocation(src, location) then return fail('payphone.noPayphoneHere', 'No payphone here') end
     if credits[src] then return ok({ credited = true }) end
-    -- The framework money calls can yield, so a second click landing inside the first one's debit
-    -- would see no credit yet and charge again: one coin at a time per player.
     if paying[src] then return fail('payphone.slowDown', 'Slow down') end
 
     local cost = tonumber(coinCfg().Cost) or 1
@@ -157,7 +155,6 @@ lib.callback.register('sd-phone:server:payphone:insertCoin', function(src, paylo
     end)
     paying[src] = nil
     if not okCall then print(('[sd-phone] payphone coin debit failed: %s'):format(tostring(paid))) end
-    -- No credit unless the money actually left the account: a refused debit is not a free call.
     if not okCall or not paid then return fail('payphone.outOfCoins', 'No coins') end
     credits[src] = true
     return ok({ credited = true })
