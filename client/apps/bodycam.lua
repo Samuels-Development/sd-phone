@@ -607,6 +607,10 @@ local function startControl()
     end)
 end
 
+---@type CompanionHook Which screen is up: the phone itself or a companion device (tablet, laptop)
+---running the same page. Either can be the one the MDT is open on.
+local screens = require 'client.companion'
+
 ---Opens one camera. Everything that can fail does so before the watcher's character is touched,
 ---bar the streaming wait, which is the one step that needs them already moved.
 ---@param data table the accepted watch envelope from the server
@@ -614,6 +618,7 @@ end
 ---@return string|nil reason
 local function open(data)
     if not ENABLED or type(data) ~= 'table' then return false, 'Cameras are not available' end
+    if not (screens.phoneOpen or screens.companionOpen) then return false, 'Cameras are not available' end
 
     local target = tonumber(data.target)
     if not target then return false, 'That unit is no longer on the air' end
@@ -644,6 +649,7 @@ local function open(data)
         if at.x then SetFocusPosAndVel(at.x + 0.0, at.y + 0.0, at.z + 0.0, 0.0, 0.0, 0.0) end
     end
 
+    local mine = active
     local ped = 0
     local waited = 0
     while waited < RESOLVE_MS do
@@ -651,7 +657,9 @@ local function open(data)
         if ped ~= 0 then break end
         Wait(100)
         waited = waited + 100
+        if active ~= mine then return false, 'Could not reach that unit' end
     end
+    if active ~= mine then return false, 'Could not reach that unit' end
 
     if ped == 0 then
         active = nil
@@ -713,7 +721,7 @@ leaveCamera = function()
     if was then
         SendNUIMessage({ action = 'sd-phone:mdt:bodycam:exit', data = {} })
         TriggerEvent('sd-phone:client:cameraCursor', true)
-        SetNuiFocus(true, true)
+        if screens.phoneOpen or screens.companionOpen then SetNuiFocus(true, true) end
         TriggerServerEvent('sd-phone:server:mdt:cameras:leave', { cameraId = was.cameraId })
     end
 end
