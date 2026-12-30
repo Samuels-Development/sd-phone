@@ -144,8 +144,10 @@ local CAL_POINTS = {
 local calIndex = 0
 
 ---/mapcal - arms the calibration run and teleports to the next point, wrapping after the last.
----Ace-restricted (command.mapcal).
-RegisterCommand('mapcal', function()
+---The command itself lives on the server (server/maps/init.lua), ace-restricted to command.mapcal,
+---and only that sends this event: a client command's restricted flag is not enforced, so any
+---player could teleport with it.
+RegisterNetEvent('sd-phone:client:maps:calibrateNext', function()
     calArmed = true
     calIndex = calIndex % #CAL_POINTS + 1
     local p = CAL_POINTS[calIndex]
@@ -158,7 +160,7 @@ RegisterCommand('mapcal', function()
     })
     print(('[sd-phone:mapcal] point %d/%d -> %.1f, %.1f | open phone > Maps, tap your real spot. /mapcaldone to finish.'):format(
         calIndex, #CAL_POINTS, p.x, p.y))
-end, true)
+end)
 
 ---/mapcaldone - disarms the calibration run.
 RegisterCommand('mapcaldone', function()

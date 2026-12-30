@@ -275,13 +275,44 @@ local function usedSim(source, itemArg, invArg, slotArg)
     return slot, digits ~= '' and digits or nil
 end
 
--- Using a sim_card: metadata mode installs it into the first phone without service (consuming
--- the item); container mode reads the number back (installation is dragging it into the tray).
--- A blank card (spawned raw by any shop or script) self-activates with a fresh minted number.
--- Built-in-numbers mode has no SIM items at all, so the usable item never registers (config
--- gate, not state: registration happens at load, before the boot thread flips the flags).
-if config.Sim.BuiltInNumbers ~= true then
-inv.registerUsable(config.Sim.SimItem, function(source, itemArg, invArg, slotArg)
+---@type table<number, boolean> Per-source SIM install/eject in progress. Both paths read the
+---inventory, yield on the database, then write it back: two of them overlapping (a double-tap on
+---Eject, a SIM used twice in a row) acted on the same stale read and duplicated a card - the same
+---number on two sim_card items - or consumed a card while the other write overwrote its install.
+local simBusy = {}
+
+---Runs `fn` holding the source's SIM lock; refuses (returns false) while another is in flight.
+---The lock is released however `fn` exits, an error included.
+---@param source number
+---@param fn fun(): any
+---@return boolean ran, any result
+local function withSimLock(source, fn)
+    if simBusy[source] then return false end
+    simBusy[source] = true
+    local okRun, result = pcall(fn)
+    simBusy[source] = nil
+    if not okRun then error(result, 0) end
+    return true, result
+end
+
+---The SIM number a phone slot holds right now, read fresh from the inventory rather than from a
+---snapshot taken before a yield.
+---@param source number
+---@param slot number
+---@return string|nil
+local function liveSimNumber(source, slot)
+    local row = inv.getSlot(source, slot)
+    if not row then return nil end
+    return siminv.getSimNumber(source, { slot = slot, metadata = row.metadata or {} })
+end
+
+---Using a sim_card: metadata mode installs it into the first phone without service (consuming
+---the item); container mode reads the number back (installation is dragging it into the tray).
+---A blank card (spawned raw by any shop or script) self-activates with a fresh minted number.
+---Built-in-numbers mode has no SIM items at all, so the usable item never registers (config
+---gate, not state: registration happens at load, before the boot thread flips the flags).
+---@param source number
+local function useSimCard(source, itemArg, invArg, slotArg)
     local slot, number = usedSim(source, itemArg, invArg, slotArg)
     local blank = number == nil
     if blank and (config.Sim.ActivateBlankSims == false or not slot) then
@@ -332,6 +363,10 @@ inv.registerUsable(config.Sim.SimItem, function(source, itemArg, invArg, slotArg
         end
     end
 
+    if liveSimNumber(source, target.slot) then
+        toast(source, 'Every phone you carry already has a SIM installed.', 'error')
+        return
+    end
     if not siminv.takeSimItem(source, slot) then
         toast(source, 'Could not take the SIM card.', 'error')
         return
@@ -346,6 +381,13 @@ inv.registerUsable(config.Sim.SimItem, function(source, itemArg, invArg, slotArg
     session.push(source)
     toast(source, (blank and 'SIM activated and installed - your number is %s.'
         or 'SIM installed - your number is %s.'):format(util.formatNumber(number)), 'success')
+end
+
+if config.Sim.BuiltInNumbers ~= true then
+inv.registerUsable(config.Sim.SimItem, function(source, itemArg, invArg, slotArg)
+    if not withSimLock(source, function() useSimCard(source, itemArg, invArg, slotArg) end) then
+        toast(source, 'Please wait a moment.', 'error')
+    end
 end)
 end
 
@@ -386,6 +428,7 @@ end)
 AddEventHandler('playerDropped', function()
     lastRequestPush[source] = nil
     syncBusy[source] = nil
+    simBusy[source] = nil
 end)
 
 ---The player's SIM panel snapshot for Settings -> SIM & Backup. Drops the session cache first,
@@ -468,7 +511,7 @@ end)
 
 ---Ejects the installed SIM (metadata mode): clears the phone item's number and hands the
 ---sim_card item back with its number intact. The phone loses service immediately.
-lib.callback.register('sd-phone:server:sim:eject', function(source)
+local function ejectSim(source)
     if state.builtin then return util.fail('sim.phoneSSimBuilt', 'This phone\'s SIM is built in.') end
     if state.mode ~= 'metadata' or config.Sim.AllowEject == false then
         return util.fail('sim.takeSimOutPhoneS', 'Take the SIM out of the phone\'s SIM tray instead.')
@@ -483,12 +526,23 @@ lib.callback.register('sd-phone:server:sim:eject', function(source)
     if not inv.canCarry(source, config.Sim.SimItem, 1) then
         return util.fail('sim.haveNoRoomSimCard', 'You have no room for the SIM card.')
     end
+    if liveSimNumber(source, s.active.slot) ~= simNumber then
+        session.push(source)
+        return util.fail('sim.noSimCardInstalled', 'No SIM card is installed.')
+    end
     if not siminv.setPhoneSim(source, s.active.slot, nil) then
         return util.fail('sim.couldNotEjectSimCard', 'Could not eject the SIM card.')
     end
     siminv.giveSimItem(source, simNumber)
     session.push(source)
     return util.ok()
+end
+
+---Ejects the installed SIM, under the source's SIM lock so a double-tap cannot eject it twice.
+lib.callback.register('sd-phone:server:sim:eject', function(source)
+    local ran, res = withSimLock(source, function() return ejectSim(source) end)
+    if not ran then return util.fail('sim.couldNotEjectSimCard', 'Could not eject the SIM card.') end
+    return res
 end)
 
 ---True when a backup identity is a snapshot namespace (vs a legacy pointer at a phone).
