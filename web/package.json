@@ -18,28 +18,28 @@
         "check": "npm run -s build && npm run -s lint && npm run -s test && npm run -s knip && npm run -s i18n:check"
     },
     "dependencies": {
-        "@fontsource/great-vibes": "^5.3.0",
-        "@fontsource/inter": "^5.3.0",
+        "@fontsource/great-vibes": "^5.3.1",
+        "@fontsource/inter": "^5.3.2",
         "class-variance-authority": "^0.7.1",
         "clsx": "^2.1.1",
         "html2canvas": "^1.4.1",
-        "lucide-react": "^1.83.0",
+        "lucide-react": "^1.96.0",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
-        "zustand": "^5.1.0"
+        "zustand": "^5.1.1"
     },
     "devDependencies": {
-        "@types/react": "^19.3.3",
+        "@types/react": "^19.3.4",
         "@types/react-dom": "^19.3.0",
-        "@vitejs/plugin-react": "^6.3.0",
+        "@vitejs/plugin-react": "^6.4.0",
         "autoprefixer": "^10.7.1",
-        "knip": "^6.49.0",
-        "oxlint": "^1.95.0",
-        "playwright": "^1.65.1",
-        "postcss": "^8.5.34",
+        "knip": "^6.59.0",
+        "oxlint": "^1.100.0",
+        "playwright": "^1.66.1",
+        "postcss": "^8.5.35",
         "tailwindcss": "^3.4.19",
-        "typescript": "^7.0.2",
-        "vite": "^8.4.0",
+        "typescript": "^7.1.2",
+        "vite": "^8.4.6",
         "vitest": "^4.1.12"
     },
     "license": "GPL-3.0-or-later"
